@@ -22,6 +22,7 @@ import {
   positionAt,
   facing,
   nextFailCheck,
+  keepFailure,
   sheetRow,
   cropOffset,
 } from "./logic.js";
@@ -37,7 +38,7 @@ const PAD = 4;
 const FLOOR_MARGIN = { pad: PAD, wall: WALL_H, label: LABEL_H };
 const PLACEHOLDER = 28;
 const SPRITE_RETRY_MS = 60000;
-const FRAME_MS = 400; // 160 cost ~10%p CPU over main (2026-11-27); the user chose a slower walk cycle
+const FRAME_MS = 400; // 160 cost ~10%p CPU over main (2026-11-27); 400 still costs ~12%p while working (user accepted)
 const DATA_MS = 5000;
 const STOP_MS = 150;
 const FAIL_CHECK_TIMEOUT_MS = 30000;
@@ -72,6 +73,7 @@ export default class AgentOffice extends View {
     this.sizeRaw = localStorage.getItem("sizeRaw");
     this.tick = 0;
     this.frameTask = null;
+    if (!checking()) localStorage.setItem("frameTimer", JSON.stringify({ on: false, at: Date.now() }));
     this.paths = new Map();
     this.failed = new Set();
     this.lastFailCheck = new Map();
@@ -193,7 +195,7 @@ export default class AgentOffice extends View {
       const last = this.lastFailCheck.get(address);
       if (!last) return; // the agent left meanwhile
       last.at = Date.now();
-      if (!failed || agents().find((x) => x.address === address)?.status === "working") return;
+      if (!keepFailure(failed, last.status, agents().find((x) => x.address === address)?.status)) return;
       this.failed.add(address);
       cx.notify();
     });

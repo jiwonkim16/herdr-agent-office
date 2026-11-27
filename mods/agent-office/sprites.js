@@ -7,13 +7,13 @@ export const CACHE_REL = "data/agent-office";
 const BASE = "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite";
 
 // exec resolves with a nonzero code on failure (it rejects only when the program can't start).
-async function run(command, args, timeout) {
+async function runCmd(command, args, timeout) {
   const r = await exec(command, args, { timeout });
   if (r.code !== 0) throw new Error(`${command} exited ${r.code}: ${r.stderr.trim()}`);
   return r.stdout;
 }
 
-const download = (url, file) => run("curl", ["-sfL", "--retry", "2", "--connect-timeout", "10", "-o", file, url], 60000);
+const download = (url, file) => runCmd("curl", ["-sSfL", "--retry", "2", "--connect-timeout", "10", "-o", file, url], 60000);
 
 async function readMeta(file) {
   try {
@@ -29,7 +29,7 @@ async function fetchSheet(anim, dex, dir) {
   const name = `${anim.name}-Anim.png`;
   const file = `${dir}/${name}`;
   await download(`${BASE}/${dex}/${name}`, file);
-  const size = parseSipsSize(await run("sips", ["-g", "pixelWidth", "-g", "pixelHeight", file], 30000));
+  const size = parseSipsSize(await runCmd("sips", ["-g", "pixelWidth", "-g", "pixelHeight", file], 30000));
   if (!size) throw new Error(`sips could not measure ${name}`);
   const rows = Math.floor(size.h / anim.fh);
   if (rows < 1 || Math.floor(size.w / anim.fw) < 1) throw new Error(`${name} is smaller than one frame`);

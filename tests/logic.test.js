@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, failedFromTail, hashString, assignPokemon, prunePicks, overlappingIds, pickBubbles, clampToFloor, randomTarget, walkDuration, positionAt, facing, floorFor, bubbleBox, nextFailCheck } from "../mods/agent-office/logic.js";
+import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, failedFromTail, hashString, assignPokemon, prunePicks, overlappingIds, pickBubbles, clampToFloor, randomTarget, walkDuration, positionAt, facing, floorFor, bubbleBox, nextFailCheck, keepFailure } from "../mods/agent-office/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);
@@ -203,4 +203,10 @@ test("next failure check", () => {
   assert.equal(nextFailCheck([A("t9", "idle", 1)], new Map([["t9", { at: now - 60000, status: "idle" }]]), { t9: "sleep" }, none, now), null);
   // but a status change is checked even asleep
   assert.equal(nextFailCheck([A("t9", "idle", 1)], new Map([["t9", { at: now - 1000, status: "working" }]]), { t9: "sleep" }, none, now).address, "t9");
+});
+test("late failure result", () => {
+  assert.equal(keepFailure(true, "done", "done"), true);
+  assert.equal(keepFailure(false, "done", "done"), false);
+  assert.equal(keepFailure(true, "working", "done"), false);
+  assert.equal(keepFailure(true, "done", "working"), false);
 });

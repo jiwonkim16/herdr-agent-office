@@ -2,7 +2,7 @@
 
 A layout and a mod for Herdr.app 0.1.18 (macOS). Under the sidebar's Spaces and Agents lists it adds a small 2D room, 220px tall, where every Claude Code and Codex agent running in Herdr is a Pokémon (Pokédex 1–151). Working agents walk around under a speech bubble that shows the terminal title; waiting, failed, done and sleeping agents stand still with a mark. Clicking a character jumps to its pane. Unofficial fan mod; Pokémon is a trademark of Nintendo, Creatures Inc. and GAME FREAK inc.
 
-![Agent Office](preview.png)
+Preview image: in preparation (to be retaken without Pokémon on screen).
 
 ## What you see
 
@@ -57,7 +57,7 @@ Only agents whose `app` is `claude-code` or `codex` are shown. One mood per agen
 
 - **Zoom**: `on_size_change` reports window pixels that already include `settings().zoom`. Measured in Herdr 0.1.18: zoom 1.1, sidebar 268px, block 220px → `{width: 295, height: 242}`. `gpui-kit.d.ts` and AGENTS.md call these "logical pixels", but the code must divide by `settings().zoom`. Without it the floor is 10% too large and characters stand outside the room.
 - **`checking()` guard**: `init()` really runs during `herdr-app check`, and `window()` is null then. While `checking()` is true do no download, `hc`, `exec`, file write or `setShared`, and read `window()?.visible`.
-- **`mod.json` first**: Herdr attaches a mod folder it sees for the first time to a visible layout. Always write `mod.json` (`{ "place": "none" }`) into `~/.config/herdr-app/mods/agent-office/` before any other file; `rsync` alone writes `main.js` first. No symlinks (not tested whether the app follows them). Deploy: `mkdir -p ~/.config/herdr-app/mods/agent-office && cp mods/agent-office/mod.json ~/.config/herdr-app/mods/agent-office/mod.json && rsync -a --delete --exclude .cache mods/agent-office/ ~/.config/herdr-app/mods/agent-office/ && herdr-app check ~/.config/herdr-app/mods/agent-office`, plus `cp layouts/agent-office.json ~/.config/herdr-app/layouts/`.
+- **`mod.json` first**: Herdr attaches a mod folder it sees for the first time to a visible layout. Always write `mod.json` (`{ "place": "none" }`) into `~/.config/herdr-app/mods/agent-office/` before any other file; `rsync` alone writes `main.js` first. No symlinks (not tested whether the app follows them). Deploy: `mkdir -p ~/.config/herdr-app/mods/agent-office && cp mods/agent-office/mod.json ~/.config/herdr-app/mods/agent-office/mod.json && rsync -a --delete --exclude gpui-kit.d.ts --exclude jsconfig.json mods/agent-office/ ~/.config/herdr-app/mods/agent-office/ && herdr-app check ~/.config/herdr-app/mods/agent-office`, plus `cp layouts/agent-office.json ~/.config/herdr-app/layouts/`.
 - **Hot reload and hidden folders**: `mods/<name>/` reloads live. Keep downloaded art out of the mod folder; use `data/agent-office/`, which the app can read with `image()` (a path relative to the app folder; tested with a Pikachu sheet at 1× and 2×). A `.cache` folder inside the mod was not tried.
 - **CPU**: with an agent working, Herdr's CPU was about 8% on `main` and about 20% on `agent-office` (+12 points, frame timer 400ms, static marks, measured 2026-11-27; at 160ms and with `loop("opacity")` it was worse). The idle cost should be near zero but was not measured.
 - **Crowding**: a name tag is drawn inside its own character's box, so a character in front can cover a neighbour's tag. With many agents the room gets crowded.
@@ -78,6 +78,6 @@ Only agents whose `app` is `claude-code` or `codex` are shown. One mood per agen
 - `node --test tests/` passes (mood priority, title cleaning, failure detection for API error, refusal, interrupt, normal, missing file, AnimData parsing, assignment, floor clamping).
 - `herdr-app do layout.switch '{"name":"agent-office"}'` shows the Office block under Agents; `layout.switch main` returns to the original layout.
 - A working Claude agent walks (frame and position change between two screenshots) under a bubble equal to its terminal title; a blocked agent shows `!`; an agent idle for 3 minutes sleeps with `zZ`; a Codex agent shows its icon and tag.
-- With no working agent, hidden window or hidden sidebar, the frame timer is off (`store.json` key `frameTimer` is `{"on":false,…}`).
+- With no working agent, hidden window or hidden sidebar, the frame timer is off (`store.json` key `frameTimer` is `{"on":false,…}`; `init` writes it once so a new view does not keep the previous view's value).
 - Left click on a character focuses its pane (`herdr-app status` → `focused_pane` changes).
 - `git ls-files | grep -Ei '\.(png|gif)$'` is empty, or only `preview.png` without Pokémon; `layouts/main.json` and `keys.json` are byte-identical to before; `grep -rnE '/Users/' mods layouts` finds nothing.

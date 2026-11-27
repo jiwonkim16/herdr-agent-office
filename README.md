@@ -12,7 +12,7 @@ Herdr.app 사이드바 아래에 작은 2D 사무실 방(`Office` 블록)을 띄
 
 - 위치: 사이드바 `Spaces`·`Agents` 목록 아래, 높이 220px 고정 블록.
 - 표시 대상: `app`이 `claude-code` 또는 `codex`인 에이전트만. 다른 에이전트는 그리지 않습니다.
-- 캐릭터 발밑에 종류 아이콘(Claude·Codex)과 이름표를 붙입니다. 이름은 pane 이름 → 탭 이름 → 공간 이름 순입니다. 이름표끼리 겹치면 숨기고, 마우스를 올리면 보입니다.
+- 캐릭터 발밑에 종류 아이콘(Claude·Codex)과 이름표를 붙입니다. 이름은 pane 이름 → (사람이 이름 붙인) 탭 이름 → 공간 이름 순이고, 모두 없으면 터미널 주소입니다. 이름표끼리 겹치면 숨기고, 마우스를 올리면 보입니다.
 - 에이전트가 없으면 방 가운데에 "실행 중인 Claude Code·Codex가 없습니다"를 표시합니다.
 - 그림을 받는 중이거나 받지 못했으면 원형 자리표시를 그리고 1분 뒤 다시 시도합니다.
 
@@ -33,8 +33,9 @@ Herdr.app 사이드바 아래에 작은 2D 사무실 방(`Office` 블록)을 띄
 - 오른쪽 클릭 포켓몬 바꾸기: **2단계 예정**(이 버전에는 없음).
 - Codex는 실패(`✗`)를 판단하지 않습니다. Codex 대화 기록은 터미널 pane과 정확히 짝지을 방법이 없기 때문입니다(기록 파일을 TUI가 아니라 공용 데몬이 엽니다).
 - Codex 말풍선 제목은 실제 Codex로 확인하지 못했습니다(미확인). 제목이 비었거나 프로그램 이름·경로처럼 보이면 말풍선을 숨깁니다.
+- Codex 이름표 아이콘·말풍선은 아직 실제로 확인하지 않았습니다(Codex 로그인 필요).
 
-![Agent Office](preview.png)
+미리보기 이미지는 준비 중입니다(포켓몬 없는 화면으로 다시 찍을 예정).
 
 ## 설치
 
@@ -51,6 +52,7 @@ add the Herdr layout at <저장소 주소>
 ### 직접 설치
 
 1. 이 저장소의 `layouts/agent-office.json`을 `~/.config/herdr-app/layouts/`에, `mods/agent-office/` 폴더를 `~/.config/herdr-app/mods/`에 복사합니다. 이름이 이미 있으면 덮어쓰지 말고 이름을 바꿉니다(레이아웃 파일의 `mod` 이름도 함께).
+   - 자기 `main`을 쓰고 싶으면 `layout.clone`으로 복제한 뒤 RECIPE의 `office` 블록 JSON을 `sidebar-lists` 끝에 넣습니다.
    - 모드 폴더를 만들 때는 `mod.json`을 먼저 복사하고 나머지를 복사합니다. Herdr는 처음 보는 모드 폴더를 보이는 레이아웃에 붙이는데, `mod.json`(`{ "place": "none" }`)이 있어야 붙지 않습니다.
    ```bash
    mkdir -p ~/.config/herdr-app/mods/agent-office
@@ -83,7 +85,8 @@ herdr-app do layout.switch '{"name":"main"}'
 |---|---|
 | `~/.config/herdr-app/layouts/agent-office.json` | 레이아웃 |
 | `~/.config/herdr-app/mods/agent-office/` | 모드 코드 |
-| `~/.config/herdr-app/data/agent-office/` | 내려받은 그림 캐시(`sprites/`)와 모드 저장소(`store.json`: 포켓몬 배정 등) |
+| `~/.config/herdr-app/shared.json`의 `agent-office` 항목 | 포켓몬 배정(지우지 않아도 동작에 영향 없음) |
+| `~/.config/herdr-app/data/agent-office/` | 내려받은 그림 캐시(`sprites/`)와 모드 저장소(`store.json`: 크기·타이머 기록) |
 
 이 모드의 그림 캐시는 `data/agent-office/` 아래에 있고 `mods/agent-office/.cache`는 쓰지 않습니다. 그래도 `mods/agent-office/` 폴더를 지우면 함께 사라집니다.
 
@@ -106,7 +109,7 @@ herdr-app do layout.switch '{"name":"main"}'
 ## 출처와 라이선스
 
 - 코드: MIT ([LICENSE](LICENSE)). 일부 함수는 `mathieucroset/herdr-pokemon-agents`(MIT)에서 옮겼고 해당 함수에 출처 주석이 있습니다.
-- 그림: **PMD SpriteCollab**(`PMDCollab/SpriteCollab`)의 팬 제작물이며 CC BY-NC 4.0(비상업, 출처 표시) 조건입니다. 그림별 제작자는 그 저장소에서 확인합니다. 이 저장소에는 포켓몬 그림(PNG·GIF)을 넣지 않고, 모드가 실행될 때 내려받습니다. 이 방식은 그림 배포 위험을 줄일 뿐 없애지 못합니다. `preview.png`에는 포켓몬이 없습니다(자리표시 도형).
+- 그림: **PMD SpriteCollab**(`PMDCollab/SpriteCollab`)의 팬 제작물이며 CC BY-NC 4.0(비상업, 출처 표시) 조건입니다. 그림별 제작자는 그 저장소에서 확인합니다. 이 저장소에는 포켓몬 그림(PNG·GIF)을 넣지 않고, 모드가 실행될 때 내려받습니다. 이 방식은 그림 배포 위험을 줄일 뿐 없애지 못합니다. `preview.png`를 넣는다면 포켓몬 없는 화면만 넣습니다.
 - Pokémon 이름·캐릭터는 Nintendo·Creatures Inc.·GAME FREAK inc.의 상표·저작물입니다. 이 모드는 비공식 팬 작품입니다.
 - **회사 업무에서 쓰는 것이 CC BY-NC 4.0의 비상업 조건에 맞는지는 판단하지 않았습니다. 팀에 공유하기 전에 저장소 소유자가 직접 판단해야 합니다.**
 

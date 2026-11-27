@@ -224,6 +224,9 @@ export function bubbleBox(text, x, roomW, pad = 8) {
   return { x: Math.min(roomW - pad - w, Math.max(pad, Math.round(x - w / 2))), w };
 }
 
+// A failure found by a late check is dropped if the agent started a new turn meanwhile.
+export const keepFailure = (failed, lastStatus, nowStatus) => failed && lastStatus !== "working" && nowStatus !== "working";
+
 export const FAIL_RECHECK_MS = 20000;
 
 // One Claude agent to check for a failed turn, or null.
