@@ -1,0 +1,62 @@
+// Downloads one SpriteCollab sprite's sheets with curl, measures them with sips, caches under the app folder.
+import * as fs from "fs/promises";
+import { exec, appHome, readTextFile, checking } from "herdr";
+import { padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, frameCount } from "./logic.js";
+
+export const CACHE_REL = "data/agent-office";
+const BASE = "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite";
+
+// exec resolves with a nonzero code on failure (it rejects only when the program can't start).
+async function run(command, args, timeout) {
+  const r = await exec(command, args, { timeout });
+  if (r.code !== 0) throw new Error(`${command} exited ${r.code}: ${r.stderr.trim()}`);
+  return r.stdout;
+}
+
+const download = (url, file) => run("curl", ["-sfL", "--retry", "2", "--connect-timeout", "10", "-o", file, url], 60000);
+
+async function readMeta(file) {
+  try {
+    const meta = JSON.parse((await readTextFile(file)) ?? "null");
+    return meta?.version === 1 ? meta : null;
+  } catch {
+    return null;
+  }
+}
+
+// A sheet smaller than one frame means a bad download or a wrong AnimData: fail, don't draw.
+async function fetchSheet(anim, dex, dir) {
+  const name = `${anim.name}-Anim.png`;
+  const file = `${dir}/${name}`;
+  await download(`${BASE}/${dex}/${name}`, file);
+  const size = parseSipsSize(await run("sips", ["-g", "pixelWidth", "-g", "pixelHeight", file], 30000));
+  if (!size) throw new Error(`sips could not measure ${name}`);
+  const rows = Math.floor(size.h / anim.fh);
+  if (rows < 1 || Math.floor(size.w / anim.fw) < 1) throw new Error(`${name} is smaller than one frame`);
+  return { path: `${CACHE_REL}/sprites/${dex}/${name}`, ...size, fw: anim.fw, fh: anim.fh, rows, frames: frameCount(anim, size.w) };
+}
+
+export async function loadSprite(id) {
+  const dex = padDex(id);
+  const dir = `${appHome()}/${CACHE_REL}/sprites/${dex}`;
+  const metaFile = `${dir}/meta.json`;
+  const cached = await readMeta(metaFile);
+  if (cached) return cached;
+  if (checking()) throw new Error("no downloads during herdr-app check");
+
+  await fs.mkdir(dir, { recursive: true });
+  const xmlFile = `${dir}/AnimData.xml`;
+  await download(`${BASE}/${dex}/AnimData.xml`, xmlFile);
+  const anims = parseAnimData(await readTextFile(xmlFile));
+  const walk = resolveAnim(anims, "Walk");
+  if (!walk) throw new Error(`no Walk animation for ${dex}`);
+  const idle = resolveAnim(anims, "Idle") ?? walk;
+  const sleep = resolveAnim(anims, "Sleep") ?? idle;
+
+  const sheets = {};
+  for (const anim of [walk, idle, sleep]) sheets[anim.name] ??= await fetchSheet(anim, dex, dir);
+  const meta = { version: 1, id, scale: scaleFor(walk.fh), walk: sheets[walk.name], idle: sheets[idle.name], sleep: sheets[sleep.name] };
+  // Written last: its presence marks a complete download, so a broken one is retried next time.
+  await fs.writeFile(metaFile, JSON.stringify(meta));
+  return meta;
+}
