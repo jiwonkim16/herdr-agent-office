@@ -41,7 +41,6 @@ const FRAME_MS = 400; // 160 cost ~10%p CPU over main (2026-11-27); the user cho
 const DATA_MS = 5000;
 const STOP_MS = 150;
 const FAIL_CHECK_TIMEOUT_MS = 30000;
-const PULSE = { from: 0.3, to: 1, period: 1000 };
 const EMPTY = "실행 중인 Claude Code·Codex가 없습니다";
 
 const ready = (s) => (s?.version === 1 ? s : null);
@@ -314,10 +313,10 @@ export default class AgentOffice extends View {
     const bw = Math.max(w, LABEL_W);
     const left = Math.round(ch.to.x - bw / 2);
     const mark =
-      mood === "blocked" ? ["!", t.blocked, true]
-      : mood === "failed" ? ["✗", t.blocked, false]
-      : mood === "done" && a.status === "done" ? ["✓", t.done, false]
-      : mood === "sleep" ? ["zZ", t.muted, true]
+      mood === "blocked" ? ["!", t.blocked]
+      : mood === "failed" ? ["✗", t.blocked]
+      : mood === "done" && a.status === "done" ? ["✓", t.done]
+      : mood === "sleep" ? ["zZ", t.muted]
       : null;
 
     let body;
@@ -331,7 +330,8 @@ export default class AgentOffice extends View {
         .h(h)
         .child(image(sheet.path).absolute().left(off.left).top(off.top).w(sheet.w * meta.scale).h(sheet.h * meta.scale));
     } else {
-      body = div().size(PLACEHOLDER).rounded_full().bg(t.dim).loop("opacity", { from: 0.3, to: 0.8, period: 1200 });
+      // No pulse: loop() redraws the window ~30 times a second even while everyone rests (design §6).
+      body = div().size(PLACEHOLDER).rounded_full().bg(t.dim);
     }
 
     const icon = a.program?.icon;
@@ -409,7 +409,6 @@ export default class AgentOffice extends View {
                 .text_size(13)
                 .font_bold()
                 .text_color(mark[1])
-                .when(mark[2], (m) => m.loop("opacity", PULSE))
                 .child(mark[0]),
             ),
           ),
