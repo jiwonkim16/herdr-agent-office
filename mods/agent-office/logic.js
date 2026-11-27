@@ -202,13 +202,15 @@ export function positionAt(m, now) {
 export const facing = (fromX, toX, prev) => (toX > fromX ? "right" : toX < fromX ? "left" : prev);
 
 // The floor split into rows×cols cells, one character each, so characters never overlap (walking included).
-// Picks the grid whose cells hold the box (sprite + name tag) most comfortably; fewer cells on a tie.
+// Cells tall enough for sprite + name tag come first (a narrow cell only cuts the tag, a short one hides it),
+// then the grid whose cells hold the box most comfortably; fewer cells on a tie.
 export function planCells(n, area, box) {
   let best = null;
   for (let cols = 1; cols <= Math.max(1, n); cols++) {
     const rows = Math.ceil(Math.max(1, n) / cols);
+    const tall = area.h / rows >= box.h;
     const room = Math.min(area.w / cols / box.w, area.h / rows / box.h);
-    if (!best || room > best.room) best = { cols, rows, room };
+    if (!best || (tall && !best.tall) || (tall === best.tall && room > best.room)) best = { cols, rows, tall, room };
   }
   const edge = (start, len, i, k) => Math.round(start + (len * i) / k);
   const cells = [];

@@ -186,10 +186,10 @@ test("cells: inside the floor, never overlapping, one per character", () => {
       });
     }
   }
-  // 268×189 room: 4 agents fit 2×2 with full tags; 9 need a 3×3 grid
+  // 268×189 room: 4 agents fit 2×2 with full tags; 5 go 3×2 (tags cut) rather than 2×3 (too short for tags)
   const area = { x: 4, y: 24, w: 260, h: 161 };
   assert.deepEqual(planCells(4, area, box)[3], { x: 134, y: 105, w: 130, h: 80 });
-  assert.equal(planCells(9, area, box).length, 9);
+  assert.deepEqual(planCells(5, area, box)[0], { x: 4, y: 24, w: 87, h: 81 });
 });
 test("cells: feet keep the whole character in its cell", () => {
   const cell = { x: 134, y: 105, w: 130, h: 80 };
