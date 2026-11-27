@@ -103,3 +103,25 @@ export const frameCount = (anim, sheetW) =>
   Math.max(1, Math.min(anim.durations.length || 1, Math.floor(sheetW / anim.fw)));
 
 export const cropOffset = (fw, fh, col, row, scale) => ({ left: -col * fw * scale, top: -row * fh * scale });
+
+const parseLine = (line) => {
+  try {
+    return JSON.parse(line);
+  } catch {
+    return null;
+  }
+};
+
+// Last user/assistant main-thread record decides: API error, refusal, or user interrupt.
+export function failedFromTail(text) {
+  const lines = text.split("\n");
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const rec = parseLine(lines[i]);
+    if (!rec || rec.isSidechain === true || (rec.type !== "user" && rec.type !== "assistant")) continue;
+    if (rec.type === "assistant") return rec.isApiErrorMessage === true || rec.message?.stop_reason === "refusal";
+    const c = rec.message?.content;
+    const texts = typeof c === "string" ? [c] : Array.isArray(c) ? c.filter((p) => p?.type === "text").map((p) => p.text) : [];
+    return texts.some((t) => typeof t === "string" && t.startsWith("[Request interrupted"));
+  }
+  return false;
+}

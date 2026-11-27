@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset } from "../mods/agent-office/logic.js";
+import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, failedFromTail } from "../mods/agent-office/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);
@@ -90,4 +90,26 @@ test("sheet geometry", () => {
   assert.equal(frameCount({ fw: 32, durations: [8, 10, 8, 10, 9] }, 128), 4);
   assert.equal(frameCount({ fw: 32, durations: [] }, 128), 1);
   assert.deepEqual(cropOffset(32, 40, 3, 6, 2), { left: -192, top: -480 });
+});
+
+const J = (o) => JSON.stringify(o);
+const meta = [J({ type: "attachment" }), J({ type: "last-prompt" }), J({ type: "api-request" }), J({ type: "cost-state" })];
+const ok = J({ type: "assistant", message: { role: "assistant", stop_reason: "end_turn", content: [{ type: "text", text: "done" }] } });
+const apiErr = J({ type: "assistant", isApiErrorMessage: true, error: "x", message: { role: "assistant", model: "<synthetic>", stop_reason: "stop_sequence", content: [] } });
+const refusal = J({ type: "assistant", message: { role: "assistant", stop_reason: "refusal", content: [] } });
+const interrupted = J({ type: "user", message: { role: "user", content: [{ type: "text", text: "[Request interrupted by user]" }] } });
+const interruptedStr = J({ type: "user", message: { role: "user", content: "[Request interrupted by user for tool use]" } });
+const toolResult = J({ type: "user", message: { role: "user", content: [{ type: "tool_result", content: "[Request interrupted" }] } });
+const side = J({ type: "assistant", isSidechain: true, isApiErrorMessage: true, message: { stop_reason: "stop_sequence" } });
+test("failure from transcript tail", () => {
+  assert.equal(failedFromTail([ok, apiErr, ...meta].join("\n")), true);
+  assert.equal(failedFromTail([ok, refusal, ...meta].join("\n")), true);
+  assert.equal(failedFromTail([ok, interrupted, ...meta].join("\n")), true);
+  assert.equal(failedFromTail([ok, interruptedStr].join("\n")), true);
+  assert.equal(failedFromTail([apiErr, ok, ...meta].join("\n")), false);
+  assert.equal(failedFromTail([ok, toolResult].join("\n")), false);
+  assert.equal(failedFromTail([ok, side].join("\n")), false);
+  assert.equal(failedFromTail([...meta].join("\n")), false);
+  assert.equal(failedFromTail(""), false);
+  assert.equal(failedFromTail([interrupted, ok.slice(0, 20)].join("\n")), true);
 });
