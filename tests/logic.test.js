@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, failedFromTail } from "../mods/agent-office/logic.js";
+import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, failedFromTail, hashString, assignPokemon, prunePicks, overlappingIds, pickBubbles, clampToFloor, randomTarget, walkDuration, positionAt, facing } from "../mods/agent-office/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);
@@ -112,4 +112,63 @@ test("failure from transcript tail", () => {
   assert.equal(failedFromTail([...meta].join("\n")), false);
   assert.equal(failedFromTail(""), false);
   assert.equal(failedFromTail([interrupted, ok.slice(0, 20)].join("\n")), true);
+});
+test("pokemon assignment", () => {
+  const list = [{ address: "t1", pane: "p1" }, { address: "t2", pane: "p2" }, { address: "t3", pane: null }];
+  const r = assignPokemon(list, { p1: 25 });
+  assert.equal(r.ids.t1, 25);
+  assert.equal(r.ids.t2, assignPokemon(list, { p1: 25 }).ids.t2);
+  assert.deepEqual(Object.keys(r.fresh), ["p2"]);
+  assert.notEqual(r.ids.t2, 25);
+  assert.equal(new Set(Object.values(r.ids)).size, 3);
+  assert.equal(assignPokemon([{ address: "t1", pane: "p1" }], { p1: 999 }).ids.t1 >= 1, true);
+  const late = [{ address: "t0", pane: "p0" }, { address: "t1", pane: "p1" }];
+  const lateSaved = { p1: hashString("p0") % 151 + 1 };
+  const rl = assignPokemon(late, lateSaved);
+  assert.equal(rl.ids.t1, lateSaved.p1);
+  assert.notEqual(rl.ids.t0, rl.ids.t1);
+  assert.deepEqual(Object.keys(rl.fresh), ["p0"]);
+  const many = Array.from({ length: 152 }, (_, i) => ({ address: `t${i}`, pane: `p${i}` }));
+  const rm = assignPokemon(many, {});
+  const ids = Object.values(rm.ids);
+  assert.equal(ids.every((n) => n >= 1 && n <= 151), true);
+  assert.equal(new Set(ids).size, 151);
+  assert.equal(Object.keys(rm.fresh).length, 151); // the duplicate is not saved
+});
+test("assignment: empty pane is not saved", () => {
+  const r = assignPokemon([{ address: "t1", pane: "" }, { address: "t2", pane: null }, { address: "t3", pane: "p3" }], {});
+  assert.deepEqual(Object.keys(r.fresh), ["p3"]);
+  assert.equal(r.ids.t1 >= 1 && r.ids.t1 <= 151, true);
+});
+test("prune picks", () => {
+  const picks = Object.fromEntries(Array.from({ length: 305 }, (_, i) => [`p${i}`, 1]));
+  const out = prunePicks(picks);
+  assert.equal(Object.keys(out).length, 300);
+  assert.equal("p0" in out, false);
+  assert.equal("p304" in out, true);
+});
+test("overlap and bubbles", () => {
+  const a = { id: "a", x: 0, y: 0, w: 50, h: 20, seq: 1 };
+  const b = { id: "b", x: 40, y: 0, w: 50, h: 20, seq: 5 };
+  const c = { id: "c", x: 200, y: 0, w: 50, h: 20, seq: 2 };
+  assert.deepEqual([...overlappingIds([a, b, c])].sort(), ["a", "b"]);
+  assert.deepEqual([...pickBubbles([a, b, c])].sort(), ["b", "c"]);
+});
+test("movement", () => {
+  const floor = { x0: 20, y0: 60, x1: 240, y1: 190 };
+  assert.deepEqual(clampToFloor({ x: 500, y: 0 }, floor), { x: 240, y: 60 });
+  const t = randomTarget({ x: 100, y: 100 }, floor, () => 0.5);
+  assert.equal(t.x >= 20 && t.x <= 240 && t.y >= 60 && t.y <= 190, true);
+  assert.deepEqual(randomTarget({ x: 100, y: 100 }, floor, () => 2), { x: 240, y: 190 });
+  // first candidate (130,125) equals cur -> redrawn once to (218,177)
+  const seq = [0.5, 0.5, 0.9, 0.9];
+  assert.deepEqual(randomTarget({ x: 130, y: 125 }, floor, () => seq.shift()), { x: 218, y: 177 });
+  assert.equal(walkDuration({ x: 0, y: 0 }, { x: 30, y: 40 }), 1250);
+  assert.equal(walkDuration({ x: 0, y: 0 }, { x: 0, y: 0 }), 1);
+  const m = { from: { x: 0, y: 0 }, to: { x: 100, y: 50 }, start: 1000, dur: 1000 };
+  assert.deepEqual(positionAt(m, 1500), { x: 50, y: 25 });
+  assert.deepEqual(positionAt(m, 9999), { x: 100, y: 50 });
+  assert.equal(facing(10, 50, "left"), "right");
+  assert.equal(facing(50, 10, "right"), "left");
+  assert.equal(facing(10, 10, "left"), "left");
 });

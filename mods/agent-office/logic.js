@@ -125,3 +125,86 @@ export function failedFromTail(text) {
   }
   return false;
 }
+
+export const DEX_COUNT = 151;
+export const PICKS_MAX = 300;
+
+// FNV-1a 32-bit, unsigned. from mathieucroset/herdr-pokemon-agents (MIT)
+export function hashString(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return h >>> 0;
+}
+
+// Pass 1 honours saved picks everywhere; pass 2 hashes the rest to a free number (duplicates only when all 151 are taken).
+export function assignPokemon(list, saved) {
+  const ids = {};
+  const fresh = {};
+  const used = new Set();
+  const savedId = (a) => (a.pane ? saved[a.pane] : undefined);
+  for (const a of list) {
+    const n = savedId(a);
+    if (Number.isInteger(n) && n >= 1 && n <= DEX_COUNT) {
+      ids[a.address] = n;
+      used.add(n);
+    }
+  }
+  for (const a of list) {
+    if (a.address in ids) continue;
+    const start = (hashString(a.pane || a.address) % DEX_COUNT) + 1;
+    let id = start;
+    for (let i = 0; i < DEX_COUNT; i++) {
+      const c = ((start - 1 + i) % DEX_COUNT) + 1;
+      if (!used.has(c)) {
+        id = c;
+        used.add(c);
+        if (a.pane) fresh[a.pane] = c;
+        break;
+      }
+    }
+    ids[a.address] = id;
+  }
+  return { ids, fresh };
+}
+
+// Oldest keys (insertion order) go first.
+export function prunePicks(picks, max = PICKS_MAX) {
+  const entries = Object.entries(picks);
+  return Object.fromEntries(entries.slice(Math.max(0, entries.length - max)));
+}
+
+const intersects = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+
+export function overlappingIds(rects) {
+  const out = new Set();
+  rects.forEach((a, i) => {
+    for (const b of rects.slice(i + 1)) if (intersects(a, b)) out.add(a.id).add(b.id);
+  });
+  return out;
+}
+
+export function pickBubbles(items) {
+  const picked = [];
+  for (const it of [...items].sort((a, b) => b.seq - a.seq)) if (!picked.some((p) => intersects(p, it))) picked.push(it);
+  return new Set(picked.map((p) => p.id));
+}
+
+export const clampToFloor = (p, f) => ({
+  x: Math.min(f.x1, Math.max(f.x0, p.x)),
+  y: Math.min(f.y1, Math.max(f.y0, p.y)),
+});
+
+export function randomTarget(cur, floor, rand) {
+  const draw = () => clampToFloor({ x: floor.x0 + rand() * (floor.x1 - floor.x0), y: floor.y0 + rand() * (floor.y1 - floor.y0) }, floor);
+  const first = draw();
+  return Math.hypot(first.x - cur.x, first.y - cur.y) < 40 ? draw() : first;
+}
+
+export const walkDuration = (from, to, pxPerSec = 40) => Math.max(1, (Math.hypot(to.x - from.x, to.y - from.y) / pxPerSec) * 1000);
+
+export function positionAt(m, now) {
+  const t = Math.min(1, Math.max(0, (now - m.start) / m.dur));
+  return { x: m.from.x + (m.to.x - m.from.x) * t, y: m.from.y + (m.to.y - m.from.y) * t };
+}
+
+export const facing = (fromX, toX, prev) => (toX > fromX ? "right" : toX < fromX ? "left" : prev);
