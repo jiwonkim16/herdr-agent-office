@@ -355,6 +355,8 @@ export default class AgentOffice extends View {
       h_flex()
         .absolute()
         .left(box.x - left)
+        // Slides with the character: both ends of the walk keep the bubble in the room, so every point between does too.
+        .transition("left", { duration: ch.dur, easing: "linear" })
         .top(-(BUBBLE_H + 2))
         .w(box.w) // ≤ room width - 16 (bubbleBox caps it)
         .h(BUBBLE_H)
