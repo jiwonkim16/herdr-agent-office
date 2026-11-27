@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, failedFromTail, hashString, assignPokemon, prunePicks, overlappingIds, pickBubbles, clampToFloor, randomTarget, walkDuration, positionAt, facing } from "../mods/agent-office/logic.js";
+import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, failedFromTail, hashString, assignPokemon, prunePicks, overlappingIds, pickBubbles, clampToFloor, randomTarget, walkDuration, positionAt, facing, floorFor, bubbleBox, nextFailCheck } from "../mods/agent-office/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);
@@ -171,4 +171,36 @@ test("movement", () => {
   assert.equal(facing(10, 50, "left"), "right");
   assert.equal(facing(50, 10, "right"), "left");
   assert.equal(facing(10, 10, "left"), "left");
+});
+test("floor", () => {
+  const m = { pad: 4, wall: 34, label: 16 };
+  assert.deepEqual(floorFor(268, 189, 104, 80, m), { x0: 56, y0: 84, x1: 212, y1: 169 });
+  // room smaller than the box: a single point, never an inverted range
+  const f = floorFor(50, 30, 104, 80, m);
+  assert.equal(f.x1 >= f.x0 && f.y1 >= f.y0, true);
+});
+test("bubble box stays in the room", () => {
+  assert.deepEqual(bubbleBox("ab", 100, 268), { x: 88, w: 25 });
+  const long = bubbleBox("증평 빅데이터 분석·현황 페이지 진행 현황 정리", 30, 268);
+  assert.deepEqual(long, { x: 8, w: 252 });
+  const edge = bubbleBox("Refactor auth", 260, 268);
+  assert.equal(edge.x + edge.w <= 260 && edge.x >= 8, true);
+});
+test("next failure check", () => {
+  const now = 100_000;
+  const A = (address, status, seq, app = "claude-code") => ({ address, status, seq, app });
+  const none = new Set();
+  // first seen beats status change beats periodic; working, codex and already-failed are never checked
+  const last = new Map([["t2", { at: now - 1000, status: "idle" }], ["t3", { at: now - 30000, status: "done" }]]);
+  const list = [A("t2", "done", 5), A("t3", "done", 1), A("t4", "idle", 9), A("t5", "working", 0), A("t6", "idle", 0, "codex")];
+  assert.equal(nextFailCheck(list, last, {}, none, now).address, "t4");
+  assert.equal(nextFailCheck(list, last, {}, new Set(["t4"]), now).address, "t2");
+  assert.equal(nextFailCheck(list.slice(1, 2), last, {}, none, now).address, "t3");
+  // same tier: the one waiting longest (lower seq, older check)
+  assert.equal(nextFailCheck([A("t7", "idle", 8), A("t8", "idle", 3)], new Map(), {}, none, now).address, "t8");
+  // periodic: 20 s after the last check, and not while asleep
+  assert.equal(nextFailCheck([A("t3", "done", 1)], new Map([["t3", { at: now - 19999, status: "done" }]]), {}, none, now), null);
+  assert.equal(nextFailCheck([A("t9", "idle", 1)], new Map([["t9", { at: now - 60000, status: "idle" }]]), { t9: "sleep" }, none, now), null);
+  // but a status change is checked even asleep
+  assert.equal(nextFailCheck([A("t9", "idle", 1)], new Map([["t9", { at: now - 1000, status: "working" }]]), { t9: "sleep" }, none, now).address, "t9");
 });

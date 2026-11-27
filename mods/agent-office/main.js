@@ -1,40 +1,51 @@
 // The Office block: Claude Code and Codex agents as Pokémon standing in a small room.
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, spaces, run, theme, shared, setShared, settings, layout, checking } from "herdr";
+import { agents, spaces, run, theme, shared, setShared, settings, layout, checking, window } from "herdr";
 import {
   officeShown,
   isOfficeAgent,
   nextIdleSince,
   moodOf,
+  shouldRunFrames,
   labelOf,
+  bubbleText,
   assignPokemon,
   prunePicks,
   overlappingIds,
+  pickBubbles,
+  bubbleBox,
+  floorFor,
   clampToFloor,
+  randomTarget,
+  walkDuration,
+  positionAt,
+  facing,
+  nextFailCheck,
   sheetRow,
   cropOffset,
 } from "./logic.js";
 import { loadSprite } from "./sprites.js";
+import { checkClaudeFailed } from "./claude.js";
 
 const HEADER_H = 30;
 const WALL_H = 34;
 const LABEL_W = 104;
 const LABEL_H = 16;
+const BUBBLE_H = 18;
 const PAD = 4;
+const FLOOR_MARGIN = { pad: PAD, wall: WALL_H, label: LABEL_H };
 const PLACEHOLDER = 28;
 const SPRITE_RETRY_MS = 60000;
+const FRAME_MS = 160;
+const DATA_MS = 5000;
+const STOP_MS = 150;
+const FAIL_CHECK_TIMEOUT_MS = 30000;
 const PULSE = { from: 0.3, to: 1, period: 1000 };
 const EMPTY = "실행 중인 Claude Code·Codex가 없습니다";
 
 const ready = (s) => (s?.version === 1 ? s : null);
-
-// Where the feet of a w×h box may stand. A room too small for it gives a single point, never an inverted range.
-function floorFor(roomW, roomH, w, h) {
-  const x0 = PAD + w / 2;
-  const y0 = Math.max(WALL_H + PAD, PAD + h);
-  return { x0, y0, x1: Math.max(x0, roomW - PAD - w / 2), y1: Math.max(y0, roomH - PAD - LABEL_H) };
-}
+const visibleNow = () => window()?.visible === true && officeShown(layout());
 
 // Spread newcomers: x by list position, y by golden-ratio steps.
 function spot(i, n, f) {
@@ -49,14 +60,25 @@ function biggest(meta) {
 }
 
 export default class AgentOffice extends View {
-  init() {
+  init(_props, cx) {
     this.size = undefined;
     this.chars = {};
     this.sprites = {};
     this.idle = {};
     this.moods = {};
-    this.hovered = null;
+    // GPUI hands hover and click to every box under the pointer, so overlapping characters all get them.
+    // Track them all and let only the front one (drawn last) answer.
+    this.hovered = new Set();
+    this.order = [];
     this.sizeRaw = localStorage.getItem("sizeRaw");
+    this.tick = 0;
+    this.frameTask = null;
+    this.paths = new Map();
+    this.failed = new Set();
+    this.lastFailCheck = new Map();
+    this.failCheckBusy = false;
+    this.failCheckStarted = 0;
+    if (!checking()) cx.timer.every(DATA_MS, (cx) => this.dataTick(cx));
   }
 
   resize(size, cx) {
@@ -72,19 +94,110 @@ export default class AgentOffice extends View {
     cx.notify();
   }
 
-  // Idle bookkeeping per agent; everything keyed by address goes when the agent leaves agents().
+  // Per-agent bookkeeping; everything keyed by address goes when the agent leaves agents().
   track(list, now) {
     const live = new Set(list.map((a) => a.address));
+    let gone = false;
     for (const k of Object.keys(this.idle)) {
       if (live.has(k)) continue;
       delete this.idle[k];
       delete this.chars[k];
       delete this.moods[k];
+      this.failed.delete(k);
+      this.lastFailCheck.delete(k);
+      this.hovered.delete(k);
+      gone = true;
     }
+    // paths is keyed by sessionId, which only claude.js sees: drop the whole cache (it is refilled by find).
+    if (gone) this.paths.clear();
     for (const a of list) {
       const prev = this.idle[a.address];
       this.idle[a.address] = { status: a.status, since: nextIdleSince(prev?.status, a.status, prev?.since, now) };
+      if (a.status !== "working") continue;
+      this.failed.delete(a.address);
+      // Working agents are never checked, so note the status here: going idle again then counts as a change.
+      const last = this.lastFailCheck.get(a.address);
+      if (last) last.status = "working";
     }
+  }
+
+  frontHovered() {
+    return [...this.order].reverse().find((address) => this.hovered.has(address));
+  }
+
+  moodNow(a, now) {
+    return moodOf({ status: a.status, failed: this.failed.has(a.address), idleSince: this.idle[a.address]?.since, now });
+  }
+
+  // The one place timer ① starts or stops. Never notifies, so render may call it.
+  syncFrameTimer(cx) {
+    const on = shouldRunFrames(Object.values(this.moods), visibleNow());
+    if (on === Boolean(this.frameTask)) return on;
+    if (on) this.frameTask = cx.timer.every(FRAME_MS, (cx) => this.frame(cx));
+    else {
+      this.frameTask.cancel();
+      this.frameTask = null;
+    }
+    if (!checking()) localStorage.setItem("frameTimer", JSON.stringify({ on, at: Date.now() }));
+    return on;
+  }
+
+  // Timer ①: next walk frame, and a new target for a working character that has arrived and rested.
+  frame(cx) {
+    if (!this.syncFrameTimer(cx)) return;
+    this.tick++;
+    const now = Date.now();
+    for (const [address, ch] of Object.entries(this.chars)) {
+      if (this.moods[address] !== "working" || now < ch.restUntil) continue;
+      const to = randomTarget(ch.to, ch.floor, Math.random);
+      const dur = walkDuration(ch.to, to);
+      Object.assign(ch, {
+        from: ch.to,
+        to,
+        start: now,
+        dur,
+        dir: facing(ch.to.x, to.x, ch.dir),
+        restUntil: now + dur + 1000 + Math.random() * 2000,
+        walking: true,
+      });
+    }
+    cx.notify();
+  }
+
+  // Timer ②: what Herdr won't redraw for (time passing), timer ① restart, and one failure check.
+  dataTick(cx) {
+    if (!visibleNow()) return;
+    const now = Date.now();
+    const list = agents().filter(isOfficeAgent);
+    this.track(list, now);
+    // Compared with the last render's mood before the next render overwrites it (e.g. idle → sleep after 180 s).
+    const moodChanged = list.some((a) => this.moods[a.address] !== undefined && this.moods[a.address] !== this.moodNow(a, now));
+    const retry = Object.values(this.sprites).some((s) => s?.error && now - s.at >= SPRITE_RETRY_MS);
+    this.syncFrameTimer(cx);
+    this.startFailCheck(list, now, cx);
+    if (moodChanged || retry) cx.notify();
+  }
+
+  startFailCheck(list, now, cx) {
+    if (this.failCheckBusy && now - this.failCheckStarted < FAIL_CHECK_TIMEOUT_MS) return;
+    const a = nextFailCheck(list, this.lastFailCheck, this.moods, this.failed, now);
+    if (!a) return;
+    const { address, status } = a;
+    this.failCheckBusy = true;
+    this.failCheckStarted = now;
+    // Recorded up front too, so an agent whose check hangs doesn't stay first in line.
+    this.lastFailCheck.set(address, { at: now, status });
+    cx.spawn(async (cx) => {
+      const failed = await checkClaudeFailed(address, this.paths);
+      // A check that outlived the cap must not free the newer one.
+      if (this.failCheckStarted === now) this.failCheckBusy = false;
+      const last = this.lastFailCheck.get(address);
+      if (!last) return; // the agent left meanwhile
+      last.at = Date.now();
+      if (!failed || agents().find((x) => x.address === address)?.status === "working") return;
+      this.failed.add(address);
+      cx.notify();
+    });
   }
 
   ensureSprite(id, now, cx) {
@@ -95,7 +208,9 @@ export default class AgentOffice extends View {
       try {
         this.sprites[id] = await loadSprite(id);
       } catch (e) {
-        this.sprites[id] = { error: String(e?.message ?? e), at: Date.now() };
+        const error = String(e?.message ?? e);
+        if (!s?.error) console.log(`agent-office: sprite ${id} failed: ${error}`);
+        this.sprites[id] = { error, at: Date.now() };
       }
       cx.notify();
     });
@@ -103,6 +218,8 @@ export default class AgentOffice extends View {
 
   render(cx) {
     const t = theme();
+    const list = agents().filter(isOfficeAgent);
+    this.track(list, Date.now());
     const root = v_flex()
       .id("office-root")
       .size_full()
@@ -112,15 +229,13 @@ export default class AgentOffice extends View {
       .border_color(t.border)
       .on_size_change((size, cx) => this.resize(size, cx))
       .child(h_flex().px(16).h(HEADER_H).flex_none().items_center().child(div().text_size(11.5).font_medium().text_color(t.dim).child("Office")));
-    if (!officeShown(layout())) return root;
-    return root.child(this.room(t, cx));
+    const el = officeShown(layout()) ? root.child(this.room(t, list, cx)) : root;
+    this.syncFrameTimer(cx);
+    return el;
   }
 
-  room(t, cx) {
+  room(t, list, cx) {
     const now = Date.now();
-    const list = agents().filter(isOfficeAgent);
-    this.track(list, now);
-
     const room = div()
       .id("office-room")
       .relative()
@@ -129,15 +244,18 @@ export default class AgentOffice extends View {
       .overflow_hidden()
       .bg(t.surface)
       .child(div().absolute().top(0).left(0).w_full().h(WALL_H).bg(t.raised).border_b(1).border_color(t.border));
+    const saved = shared("agent-office")?.panes ?? {};
+    const { ids, fresh } = assignPokemon(list, saved);
+    if (!checking() && Object.keys(fresh).length) setShared("agent-office", { panes: prunePicks({ ...saved, ...fresh }) });
+    // A failed sprite nobody shows any more would make timer ② redraw every 5 s for its retry.
+    const used = new Set(Object.values(ids).map(String));
+    for (const id of Object.keys(this.sprites)) if (this.sprites[id]?.error && !used.has(id)) delete this.sprites[id];
+
     if (!list.length) {
       return room.child(
         div().absolute().top(0).left(0).size_full().flex().items_center().justify_center().px(12).text_size(12).text_color(t.dim).child(EMPTY),
       );
     }
-
-    const saved = shared("agent-office")?.panes ?? {};
-    const { ids, fresh } = assignPokemon(list, saved);
-    if (!checking() && Object.keys(fresh).length) setShared("agent-office", { panes: prunePicks({ ...saved, ...fresh }) });
 
     // No size before the first layout (and never during herdr-app check): no floor to stand on yet.
     if (!this.size) return room;
@@ -148,31 +266,53 @@ export default class AgentOffice extends View {
       const id = ids[a.address];
       this.ensureSprite(id, now, cx);
       const meta = ready(this.sprites[id]);
-      const mood = moodOf({ status: a.status, failed: false, idleSince: this.idle[a.address].since, now });
+      const mood = this.moodNow(a, now);
       this.moods[a.address] = mood;
       const sheet = meta && (mood === "sleep" ? meta.sleep : mood === "working" ? meta.walk : meta.idle);
       const w = sheet ? sheet.fw * meta.scale : PLACEHOLDER;
       const h = sheet ? sheet.fh * meta.scale : PLACEHOLDER;
       const big = biggest(meta);
-      const floor = floorFor(roomW, roomH, Math.max(big.w, LABEL_W), big.h);
+      // Head room for the bubble too, so it is never cut off by the top of the room.
+      const floor = floorFor(roomW, roomH, Math.max(big.w, LABEL_W), big.h + BUBBLE_H, FLOOR_MARGIN);
       const pos = spot(i, list.length, floor);
-      const ch = (this.chars[a.address] ??= { pos, from: pos, to: pos, start: now, dur: 1, dir: "right" });
-      ch.pos = clampToFloor(ch.pos, floor);
-      return { a, meta, sheet, mood, w, h, ch };
+      const ch = (this.chars[a.address] ??= { from: pos, to: pos, start: now, dur: 1, dir: "right", restUntil: now, walking: false });
+      ch.floor = floor;
+      // Stopped working: stop where it is now, or it would slide to its target in the standing pose.
+      if (mood !== "working" && ch.walking) {
+        const p = positionAt(ch, now);
+        Object.assign(ch, { from: p, to: p, start: now, dur: STOP_MS, walking: false });
+      }
+      ch.to = clampToFloor(ch.to, floor);
+      const text = mood === "working" ? bubbleText(a) : null;
+      const box = text && bubbleBox(text, ch.to.x, roomW);
+      return { a, meta, sheet, mood, w, h, ch, text, box };
     });
 
     // Labels sit under the feet; only labels running into each other are hidden.
     const crowded = overlappingIds(
-      items.map((it) => ({ id: it.a.address, x: it.ch.pos.x - LABEL_W / 2, y: it.ch.pos.y, w: LABEL_W, h: LABEL_H })),
+      items.map((it) => ({ id: it.a.address, x: it.ch.to.x - LABEL_W / 2, y: it.ch.to.y, w: LABEL_W, h: LABEL_H })),
+    );
+    // Overlapping bubbles: the most recently changed agent's wins.
+    const talking = pickBubbles(
+      items
+        .filter((it) => it.text)
+        .map((it) => ({ id: it.a.address, x: it.box.x, y: it.ch.to.y - it.h - BUBBLE_H - 2, w: it.box.w, h: BUBBLE_H, seq: it.a.seq })),
     );
     const tabs = new Map(spaces().flatMap((s) => s.tabs).map((tab) => [tab.id, tab]));
     // Lower feet are nearer: draw them last.
-    const drawn = [...items].sort((p, q) => p.ch.pos.y - q.ch.pos.y);
-    return room.children(drawn.map((it) => this.character(t, it, tabs.get(it.a.tab), !crowded.has(it.a.address) || this.hovered === it.a.address)));
+    const drawn = [...items].sort((p, q) => p.ch.to.y - q.ch.to.y);
+    this.order = drawn.map((it) => it.a.address);
+    const front = this.frontHovered();
+    return room.children(
+      drawn.map((it) =>
+        this.character(t, it, tabs.get(it.a.tab), !crowded.has(it.a.address) || front === it.a.address, talking.has(it.a.address)),
+      ),
+    );
   }
 
-  character(t, { a, meta, sheet, mood, w, h, ch }, tab, withLabel) {
+  character(t, { a, meta, sheet, mood, w, h, ch, text, box }, tab, withLabel, withBubble) {
     const bw = Math.max(w, LABEL_W);
+    const left = Math.round(ch.to.x - bw / 2);
     const mark =
       mood === "blocked" ? ["!", t.blocked, true]
       : mood === "failed" ? ["✗", t.blocked, false]
@@ -182,7 +322,8 @@ export default class AgentOffice extends View {
 
     let body;
     if (sheet) {
-      const off = cropOffset(sheet.fw, sheet.fh, 0, sheetRow(sheet.rows, mood === "sleep" ? "sleep" : ch.dir), meta.scale);
+      const col = mood === "working" ? this.tick % sheet.frames : 0;
+      const off = cropOffset(sheet.fw, sheet.fh, col, sheetRow(sheet.rows, mood === "sleep" ? "sleep" : ch.dir), meta.scale);
       body = div()
         .relative()
         .overflow_hidden()
@@ -209,26 +350,55 @@ export default class AgentOffice extends View {
       )
       .child(div().min_w(0).truncate().child(labelOf(a, tab)));
 
+    // Above the head, inside the room: its box was clamped there by bubbleBox.
+    const bubble = () =>
+      h_flex()
+        .absolute()
+        .left(box.x - left)
+        .top(-(BUBBLE_H + 2))
+        .w(box.w) // ≤ room width - 16 (bubbleBox caps it)
+        .h(BUBBLE_H)
+        .px(6)
+        .items_center()
+        .rounded(6)
+        .bg(t.raised)
+        .border(1)
+        .border_color(t.border)
+        .text_size(11)
+        .text_color(t.foreground)
+        .child(div().min_w(0).truncate().child(text));
+
     return v_flex()
       .id(`ch-${a.address}`)
       .absolute()
-      .left(ch.pos.x - bw / 2)
-      .top(ch.pos.y - h)
+      .left(left)
+      .top(Math.round(ch.to.y - h))
+      .transition("left", { duration: ch.dur, easing: "linear" })
+      .transition("top", { duration: ch.dur, easing: "linear" })
       .w(bw)
       .items_center()
-      .cursor_pointer()
-      .on_hover((on, cx) => {
-        if (on) this.hovered = a.address;
-        else if (this.hovered === a.address) this.hovered = null;
-        cx.notify();
-      })
-      .on_click(() => (a.pane ? run("pane.focus", { pane: a.pane }) : run("agent.focus", { terminal: a.address })))
+      .when(withBubble, (el) => el.child(bubble()))
       .child(
+        // Hover and click on the sprite's frame only, not the wider box with the label and bubble.
         div()
+          .id(`hit-${a.address}`)
           .relative()
           .w(w)
           .h(h)
           .flex_none()
+          .cursor_pointer()
+          .on_hover((on, cx) => {
+            if (on) this.hovered.add(a.address);
+            else this.hovered.delete(a.address);
+            cx.notify();
+          })
+          .on_click((_, cx) => {
+            const front = this.frontHovered();
+            if (front && front !== a.address) return; // a character in front of this one takes the click
+            cx.stop_propagation();
+            if (a.pane) run("pane.focus", { pane: a.pane });
+            else run("agent.focus", { terminal: a.address });
+          })
           .child(body)
           .when(Boolean(mark), (el) =>
             el.child(

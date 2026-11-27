@@ -208,3 +208,37 @@ export function positionAt(m, now) {
 }
 
 export const facing = (fromX, toX, prev) => (toX > fromX ? "right" : toX < fromX ? "left" : prev);
+
+// Where the feet of a w×h box may stand. A room too small for it gives a single point, never an inverted range.
+export function floorFor(roomW, roomH, w, h, { pad, wall, label }) {
+  const x0 = pad + w / 2;
+  const y0 = Math.max(wall + pad, pad + h);
+  return { x0, y0, x1: Math.max(x0, roomW - pad - w / 2), y1: Math.max(y0, roomH - pad - label) };
+}
+
+// The mod runtime can't measure text: estimate (CJK/Hangul wide), cap at the room, keep the box inside it.
+const WIDE = /[ᄀ-ᇿ⺀-꓏가-힯豈-﫿＀-￯]/u;
+export function bubbleBox(text, x, roomW, pad = 8) {
+  const textW = [...text].reduce((s, c) => s + (WIDE.test(c) ? 11 : 6.5), 0);
+  const w = Math.min(roomW - 2 * pad, Math.ceil(textW) + 12);
+  return { x: Math.min(roomW - pad - w, Math.max(pad, Math.round(x - w / 2))), w };
+}
+
+export const FAIL_RECHECK_MS = 20000;
+
+// One Claude agent to check for a failed turn, or null.
+// First seen > status changed (asleep too) > periodic (not asleep); within a tier, the one waiting longest.
+export function nextFailCheck(list, last, moods, failed, now) {
+  let best = null;
+  for (const a of list) {
+    if (a.app !== "claude-code" || a.status === "working" || failed.has(a.address)) continue;
+    const l = last.get(a.address);
+    const rank =
+      !l ? [0, a.seq]
+      : l.status !== a.status ? [1, a.seq]
+      : now - l.at >= FAIL_RECHECK_MS && moods[a.address] !== "sleep" ? [2, l.at]
+      : null;
+    if (rank && (!best || rank[0] < best.rank[0] || (rank[0] === best.rank[0] && rank[1] < best.rank[1]))) best = { a, rank };
+  }
+  return best?.a ?? null;
+}
