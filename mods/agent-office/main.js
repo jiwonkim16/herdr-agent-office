@@ -28,9 +28,9 @@ import {
 } from "./logic.js";
 import { loadSprite } from "./sprites.js";
 import { checkClaudeFailed } from "./claude.js";
+import { WALL_H, roomRects } from "./room.js";
 
 const HEADER_H = 30;
-const WALL_H = 34;
 const LABEL_W = 104;
 const LABEL_H = 16;
 const BUBBLE_H = 18;
@@ -243,8 +243,11 @@ export default class AgentOffice extends View {
       .flex_1()
       .min_h(0)
       .overflow_hidden()
-      .bg(t.surface)
-      .child(div().absolute().top(0).left(0).w_full().h(WALL_H).bg(t.raised).border_b(1).border_color(t.border));
+      .bg(t.surface);
+    // No size before the first layout (and never during herdr-app check): no room to draw yet.
+    const roomW = this.size?.width;
+    const roomH = this.size && this.size.height - HEADER_H - 1;
+    if (this.size) room.children(this.background(roomW, roomH));
     const saved = shared("agent-office")?.panes ?? {};
     const { ids, fresh } = assignPokemon(list, saved);
     if (!checking() && Object.keys(fresh).length) setShared("agent-office", { panes: prunePicks({ ...saved, ...fresh }) });
@@ -254,14 +257,23 @@ export default class AgentOffice extends View {
 
     if (!list.length) {
       return room.child(
-        div().absolute().top(0).left(0).size_full().flex().items_center().justify_center().px(12).text_size(12).text_color(t.dim).child(EMPTY),
+        div()
+          .absolute()
+          .top(0)
+          .left(0)
+          .size_full()
+          .flex()
+          .items_center()
+          .justify_center()
+          .px(12)
+          .text_size(12)
+          .text_color(t.dim)
+          // A chip so the text stays readable on the patterned floor.
+          .child(div().px(8).py(4).rounded(6).bg(t.chrome).child(EMPTY)),
       );
     }
 
-    // No size before the first layout (and never during herdr-app check): no floor to stand on yet.
     if (!this.size) return room;
-    const roomW = this.size.width;
-    const roomH = this.size.height - HEADER_H - 1;
 
     const items = list.map((a, i) => {
       const id = ids[a.address];
@@ -309,6 +321,19 @@ export default class AgentOffice extends View {
         this.character(t, it, tabs.get(it.a.tab), !crowded.has(it.a.address) || front === it.a.address, talking.has(it.a.address)),
       ),
     );
+  }
+
+  // Static background, recomputed only when the room's size changes; divs are rebuilt each render.
+  background(w, h) {
+    const key = `${Math.round(w)}x${Math.round(h)}`;
+    if (this.bgKey !== key) {
+      this.bgKey = key;
+      this.bgRects = roomRects(w, h);
+    }
+    return this.bgRects.map((r) => {
+      const el = div().absolute().left(r.x).top(r.y).w(r.w).h(r.h).bg(r.c);
+      return r.r ? el.rounded(r.r) : el;
+    });
   }
 
   character(t, { a, meta, sheet, mood, w, h, ch, text, box }, tab, withLabel, withBubble) {
@@ -410,6 +435,9 @@ export default class AgentOffice extends View {
                 .absolute()
                 .top(-2)
                 .left(w - 6)
+                .px(2)
+                .rounded(3)
+                .bg(t.chrome) // readable on the patterned floor
                 .text_size(13)
                 .font_bold()
                 .text_color(mark[1])
