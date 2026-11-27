@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf } from "../mods/agent-office/logic.js";
+import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset } from "../mods/agent-office/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);
@@ -58,4 +58,36 @@ test("label order", () => {
   assert.equal(labelOf(a, { named: true, name: "fix" }), "fix");
   assert.equal(labelOf(a, { named: false, name: "2" }), "jptour");
   assert.equal(labelOf({ ...a, space_name: "" }, undefined), "t1");
+});
+
+const XML = `<AnimData><Anims>
+<Anim><Name>Walk</Name><FrameWidth>32</FrameWidth><FrameHeight>40</FrameHeight>
+<Durations><Duration>8</Duration><Duration>10</Duration><Duration>8</Duration><Duration>10</Duration></Durations></Anim>
+<Anim><Name>Idle</Name><CopyOf>Walk</CopyOf></Anim>
+<Anim><Name>Sleep</Name><FrameWidth>32</FrameWidth><FrameHeight>24</FrameHeight><Durations><Duration>30</Duration><Duration>35</Duration></Durations></Anim>
+<Anim><Name>LoopA</Name><CopyOf>LoopB</CopyOf></Anim><Anim><Name>LoopB</Name><CopyOf>LoopA</CopyOf></Anim>
+</Anims></AnimData>`;
+test("anim data", () => {
+  const a = parseAnimData(XML);
+  assert.deepEqual(a.Walk, { name: "Walk", copyOf: null, fw: 32, fh: 40, durations: [8, 10, 8, 10] });
+  assert.equal(resolveAnim(a, "Idle").name, "Walk");
+  assert.equal(resolveAnim(a, "LoopA"), null);
+  assert.equal(resolveAnim(a, "Missing"), null);
+  assert.deepEqual(parseAnimData("not xml"), {});
+  assert.equal(padDex(25), "0025");
+});
+test("sheet geometry", () => {
+  assert.deepEqual(parseSipsSize("/x/Walk-Anim.png\n  pixelWidth: 128\n  pixelHeight: 320\n"), { w: 128, h: 320 });
+  assert.equal(parseSipsSize("Error"), null);
+  assert.equal(scaleFor(40), 2);
+  assert.equal(scaleFor(64), 2);
+  assert.equal(scaleFor(65), 1);
+  assert.equal(sheetRow(8, "right"), 2);
+  assert.equal(sheetRow(8, "left"), 6);
+  assert.equal(sheetRow(1, "left"), 0);
+  assert.equal(sheetRow(8, "sleep"), 0);
+  assert.equal(frameCount({ fw: 32, durations: [8, 10, 8, 10] }, 128), 4);
+  assert.equal(frameCount({ fw: 32, durations: [8, 10, 8, 10, 9] }, 128), 4);
+  assert.equal(frameCount({ fw: 32, durations: [] }, 128), 1);
+  assert.deepEqual(cropOffset(32, 40, 3, 6, 2), { left: -192, top: -480 });
 });

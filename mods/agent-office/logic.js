@@ -60,3 +60,46 @@ export function bubbleText({ title, address, program }) {
 
 export const labelOf = (agent, tab) =>
   agent.pane_name || (tab?.named ? tab.name : "") || agent.space_name || agent.address;
+
+export const padDex = (id) => String(id).padStart(4, "0");
+
+// from mathieucroset/herdr-pokemon-agents (MIT) parseAnims, regex-based (no XML parser in the mod runtime)
+export function parseAnimData(xml) {
+  const anims = {};
+  const tag = (s, t) => s.match(new RegExp(`<${t}>\\s*([^<]*?)\\s*</${t}>`))?.[1];
+  for (const [, body] of String(xml ?? "").matchAll(/<Anim>([\s\S]*?)<\/Anim>/g)) {
+    const name = tag(body, "Name");
+    if (!name) continue;
+    anims[name] = {
+      name,
+      copyOf: tag(body, "CopyOf") || null,
+      fw: Number(tag(body, "FrameWidth")) || 0,
+      fh: Number(tag(body, "FrameHeight")) || 0,
+      durations: [...body.matchAll(/<Duration>\s*(\d+)\s*<\/Duration>/g)].map((m) => Number(m[1])),
+    };
+  }
+  return anims;
+}
+
+const MAX_COPY_HOPS = 4;
+export function resolveAnim(anims, name) {
+  let anim = anims[name];
+  for (let hops = 0; anim?.copyOf && hops < MAX_COPY_HOPS; hops++) anim = anims[anim.copyOf];
+  return anim && !anim.copyOf && anim.fw > 0 && anim.fh > 0 ? anim : null;
+}
+
+export function parseSipsSize(stdout) {
+  const w = Number(/pixelWidth:\s*(\d+)/.exec(stdout)?.[1]);
+  const h = Number(/pixelHeight:\s*(\d+)/.exec(stdout)?.[1]);
+  return w > 0 && h > 0 ? { w, h } : null;
+}
+
+export const scaleFor = (walkFh) => (walkFh > 64 ? 1 : 2);
+
+const SHEET_ROW = { right: 2, left: 6, sleep: 0 };
+export const sheetRow = (rows, dir) => Math.min(SHEET_ROW[dir], rows - 1);
+
+export const frameCount = (anim, sheetW) =>
+  Math.max(1, Math.min(anim.durations.length || 1, Math.floor(sheetW / anim.fw)));
+
+export const cropOffset = (fw, fh, col, row, scale) => ({ left: -col * fw * scale, top: -row * fh * scale });
