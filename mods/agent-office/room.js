@@ -84,8 +84,8 @@ export function roomRects(W, H) {
     }
 
   // PC desk under the window, chair in front of it.
-  rect(8, WALL_H, 52, 18, C.woodLight);
-  rect(8, WALL_H + 18, 52, 4, C.wood);
+  rect(8, WALL_H, 48, 18, C.woodLight);
+  rect(8, WALL_H + 18, 48, 4, C.wood);
   rect(14, WALL_H - 10, 22, 14, C.monitor);
   rect(16, WALL_H - 8, 18, 9, C.screen);
   rect(23, WALL_H + 4, 4, 3, C.monitor);
@@ -95,14 +95,13 @@ export function roomRects(W, H) {
   rect(18, WALL_H + 20, 14, 11, C.chair, 3);
   rect(17, WALL_H + 29, 16, 4, C.chairBack, 2);
 
-  // Rug in the middle of the floor.
-  const rw = Math.max(40, Math.min(112, W - 100));
-  const rx = Math.round((W - rw) / 2);
-  const ry = Math.round((WALL_H + H) / 2 - 20);
-  rect(rx, ry, rw, 40, C.rug, 2);
-  rect(rx + 3, ry + 3, rw - 6, 34, C.rugIn);
-  rect(rx + 6, ry + 6, rw - 12, 28, C.rugLine);
-  rect(rx + 8, ry + 8, rw - 16, 24, C.rugIn);
+  // Runner rug along the left edge, below the chair (feet never get closer than 56px to the side).
+  const ry = WALL_H + 44;
+  const rh = Math.max(20, Math.min(70, H - ry - 14));
+  rect(6, ry, 44, rh, C.rug, 2);
+  rect(9, ry + 3, 38, rh - 6, C.rugIn);
+  rect(12, ry + 6, 32, rh - 12, C.rugLine);
+  rect(14, ry + 8, 28, rh - 16, C.rugIn);
 
   // Door mat at the bottom edge.
   rect(cx - 18, H - 10, 36, 10, C.mat);
