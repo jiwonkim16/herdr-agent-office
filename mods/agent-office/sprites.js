@@ -36,7 +36,14 @@ async function fetchSheet(anim, dex, dir) {
   return { path: `${CACHE_REL}/sprites/${dex}/${name}`, ...size, fw: anim.fw, fh: anim.fh, rows, frames: frameCount(anim, size.w) };
 }
 
-export async function loadSprite(id) {
+// Callers asking for the same id at once share one download, so no second curl overwrites a sheet after meta.json exists.
+const inflight = new Map();
+export function loadSprite(id) {
+  if (!inflight.has(id)) inflight.set(id, fetchSprite(id).finally(() => inflight.delete(id)));
+  return inflight.get(id);
+}
+
+async function fetchSprite(id) {
   const dex = padDex(id);
   const dir = `${appHome()}/${CACHE_REL}/sprites/${dex}`;
   const metaFile = `${dir}/meta.json`;
