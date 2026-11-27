@@ -1,7 +1,7 @@
 // Downloads one SpriteCollab sprite's sheets with curl, measures them with sips, caches under the app folder.
 import * as fs from "fs/promises";
 import { exec, appHome, readTextFile, checking } from "herdr";
-import { padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, frameCount } from "./logic.js";
+import { padDex, parseAnimData, resolveAnim, parseSipsSize, frameCount } from "./logic.js";
 
 export const CACHE_REL = "data/agent-office";
 const BASE = "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite";
@@ -62,7 +62,7 @@ async function fetchSprite(id) {
 
   const sheets = {};
   for (const anim of [walk, idle, sleep]) sheets[anim.name] ??= await fetchSheet(anim, dex, dir);
-  const meta = { version: 1, id, scale: scaleFor(walk.fh), walk: sheets[walk.name], idle: sheets[idle.name], sleep: sheets[sleep.name] };
+  const meta = { version: 1, id, walk: sheets[walk.name], idle: sheets[idle.name], sleep: sheets[sleep.name] };
   // Written last: its presence marks a complete download, so a broken one is retried next time.
   await fs.writeFile(metaFile, JSON.stringify(meta));
   return meta;

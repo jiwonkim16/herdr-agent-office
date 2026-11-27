@@ -94,7 +94,7 @@ export function parseSipsSize(stdout) {
   return w > 0 && h > 0 ? { w, h } : null;
 }
 
-export const scaleFor = (walkFh) => (walkFh > 64 ? 1 : 2);
+export const scaleFor = (walkFh) => (walkFh > 64 ? 0.5 : 1);
 
 const SHEET_ROW = { right: 2, left: 6, sleep: 0 };
 export const sheetRow = (rows, dir) => Math.min(SHEET_ROW[dir], rows - 1);
@@ -175,14 +175,6 @@ export function prunePicks(picks, max = PICKS_MAX) {
 
 const intersects = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 
-export function overlappingIds(rects) {
-  const out = new Set();
-  rects.forEach((a, i) => {
-    for (const b of rects.slice(i + 1)) if (intersects(a, b)) out.add(a.id).add(b.id);
-  });
-  return out;
-}
-
 export function pickBubbles(items) {
   const picked = [];
   for (const it of [...items].sort((a, b) => b.seq - a.seq)) if (!picked.some((p) => intersects(p, it))) picked.push(it);
@@ -209,11 +201,52 @@ export function positionAt(m, now) {
 
 export const facing = (fromX, toX, prev) => (toX > fromX ? "right" : toX < fromX ? "left" : prev);
 
-// Where the feet of a w×h box may stand. A room too small for it gives a single point, never an inverted range.
-export function floorFor(roomW, roomH, w, h, { pad, wall, label }) {
-  const x0 = pad + w / 2;
-  const y0 = Math.max(wall + pad, pad + h);
-  return { x0, y0, x1: Math.max(x0, roomW - pad - w / 2), y1: Math.max(y0, roomH - pad - label) };
+// The floor split into rows×cols cells, one character each, so characters never overlap (walking included).
+// Picks the grid whose cells hold the box (sprite + name tag) most comfortably; fewer cells on a tie.
+export function planCells(n, area, box) {
+  let best = null;
+  for (let cols = 1; cols <= Math.max(1, n); cols++) {
+    const rows = Math.ceil(Math.max(1, n) / cols);
+    const room = Math.min(area.w / cols / box.w, area.h / rows / box.h);
+    if (!best || room > best.room) best = { cols, rows, room };
+  }
+  const edge = (start, len, i, k) => Math.round(start + (len * i) / k);
+  const cells = [];
+  for (let r = 0; r < best.rows; r++)
+    for (let c = 0; c < best.cols; c++) {
+      const x = edge(area.x, area.w, c, best.cols);
+      const y = edge(area.y, area.h, r, best.rows);
+      cells.push({ x, y, w: edge(area.x, area.w, c + 1, best.cols) - x, h: edge(area.y, area.h, r + 1, best.rows) - y });
+    }
+  return cells;
+}
+
+// Each address keeps its cell while that cell exists; newcomers (and those whose cell went) take the lowest free one.
+export function assignCells(addresses, prev, count) {
+  const out = {};
+  const taken = new Set();
+  for (const a of addresses) {
+    const i = prev[a];
+    if (Number.isInteger(i) && i < count && !taken.has(i)) taken.add((out[a] = i));
+  }
+  let next = 0;
+  for (const a of addresses) {
+    if (a in out) continue;
+    while (taken.has(next)) next++;
+    taken.add((out[a] = next));
+  }
+  return out;
+}
+
+// Name tag width in a cell: capped at max, 0 (hidden) when narrower than min or no height left under the sprite.
+export const labelFor = (cell, spriteH, { max, min, h }) => (cell.w >= min && cell.h >= spriteH + h ? Math.min(max, cell.w) : 0);
+
+// Where the feet of a w×h sprite with a label-high tag under it may stand inside its cell. Too big: the cell's middle.
+export function cellFloor(cell, w, h, label) {
+  const span = (start, len, size) => (size >= len ? [start + (len - size) / 2, start + (len - size) / 2] : [start, start + len - size]);
+  const [l0, l1] = span(cell.x, cell.w, w);
+  const [t0, t1] = span(cell.y, cell.h, h + label);
+  return { x0: l0 + w / 2, x1: l1 + w / 2, y0: t0 + h, y1: t1 + h };
 }
 
 // The mod runtime can't measure text: estimate (CJK/Hangul wide), cap at the room, keep the box inside it.

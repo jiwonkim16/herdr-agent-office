@@ -12,10 +12,12 @@ import {
   bubbleText,
   assignPokemon,
   prunePicks,
-  overlappingIds,
   pickBubbles,
   bubbleBox,
-  floorFor,
+  planCells,
+  assignCells,
+  labelFor,
+  cellFloor,
   clampToFloor,
   randomTarget,
   walkDuration,
@@ -25,17 +27,18 @@ import {
   keepFailure,
   sheetRow,
   cropOffset,
+  scaleFor,
 } from "./logic.js";
 import { loadSprite } from "./sprites.js";
 import { checkClaudeFailed } from "./claude.js";
-import { WALL_H, roomRects } from "./room.js";
+import { roomRects } from "./room.js";
 
 const HEADER_H = 30;
 const LABEL_W = 104;
 const LABEL_H = 16;
 const BUBBLE_H = 18;
+const LABEL = { max: LABEL_W, min: 40, h: LABEL_H };
 const PAD = 4;
-const FLOOR_MARGIN = { pad: PAD, wall: WALL_H, label: LABEL_H };
 const PLACEHOLDER = 28;
 const SPRITE_RETRY_MS = 60000;
 const FRAME_MS = 400; // 160 cost ~10%p CPU over main (2026-11-27); 400 still costs ~12%p while working (user accepted)
@@ -47,16 +50,14 @@ const EMPTY = "실행 중인 Claude Code·Codex가 없습니다";
 const ready = (s) => (s?.version === 1 ? s : null);
 const visibleNow = () => window()?.visible === true && officeShown(layout());
 
-// Spread newcomers: x by list position, y by golden-ratio steps.
-function spot(i, n, f) {
-  return { x: f.x0 + ((i + 0.5) / n) * (f.x1 - f.x0), y: f.y0 + (((i + 0.5) * 0.618034) % 1) * (f.y1 - f.y0) };
-}
+// From the Walk frame, not meta.scale: sprites cached before the size was halved still carry the old scale.
+const scaleOf = (meta) => scaleFor(meta.walk.fh);
 
 // The largest frame this sprite can show, so the feet don't jump when the mood swaps sheets.
 function biggest(meta) {
   if (!meta) return { w: PLACEHOLDER, h: PLACEHOLDER };
   const sheets = [meta.walk, meta.idle, meta.sleep];
-  return { w: Math.max(...sheets.map((s) => s.fw * meta.scale)), h: Math.max(...sheets.map((s) => s.fh * meta.scale)) };
+  return { w: Math.max(...sheets.map((s) => s.fw * scaleOf(meta))), h: Math.max(...sheets.map((s) => s.fh * scaleOf(meta))) };
 }
 
 export default class AgentOffice extends View {
@@ -66,10 +67,9 @@ export default class AgentOffice extends View {
     this.sprites = {};
     this.idle = {};
     this.moods = {};
-    // GPUI hands hover and click to every box under the pointer, so overlapping characters all get them.
-    // Track them all and let only the front one (drawn last) answer.
+    // Hovering a character whose cell has no room for its name tag shows the tag.
     this.hovered = new Set();
-    this.order = [];
+    this.cells = {}; // address → cell index, kept while the agent stays
     this.sizeRaw = localStorage.getItem("sizeRaw");
     this.tick = 0;
     this.frameTask = null;
@@ -120,10 +120,6 @@ export default class AgentOffice extends View {
       const last = this.lastFailCheck.get(a.address);
       if (last) last.status = "working";
     }
-  }
-
-  frontHovered() {
-    return [...this.order].reverse().find((address) => this.hovered.has(address));
   }
 
   moodNow(a, now) {
@@ -275,20 +271,39 @@ export default class AgentOffice extends View {
 
     if (!this.size) return room;
 
+    const metas = list.map((a) => {
+      this.ensureSprite(ids[a.address], now, cx);
+      return ready(this.sprites[ids[a.address]]);
+    });
+    // One cell per character. Head room above the top row for the bubble; bubbles may cross into other cells.
+    const area = { x: PAD, y: PAD + BUBBLE_H + 2, w: roomW - 2 * PAD, h: roomH - 2 * PAD - BUBBLE_H - 2 };
+    const bigs = metas.map(biggest);
+    const cells = planCells(list.length, area, {
+      w: Math.max(LABEL_W, ...bigs.map((b) => b.w)),
+      h: Math.max(...bigs.map((b) => b.h)) + LABEL_H,
+    });
+    this.cells = assignCells(list.map((a) => a.address), this.cells, cells.length);
+
     const items = list.map((a, i) => {
-      const id = ids[a.address];
-      this.ensureSprite(id, now, cx);
-      const meta = ready(this.sprites[id]);
+      const meta = metas[i];
+      const scale = meta ? scaleOf(meta) : 1;
       const mood = this.moodNow(a, now);
       this.moods[a.address] = mood;
       const sheet = meta && (mood === "sleep" ? meta.sleep : mood === "working" ? meta.walk : meta.idle);
-      const w = sheet ? sheet.fw * meta.scale : PLACEHOLDER;
-      const h = sheet ? sheet.fh * meta.scale : PLACEHOLDER;
-      const big = biggest(meta);
-      // Head room for the bubble too, so it is never cut off by the top of the room.
-      const floor = floorFor(roomW, roomH, Math.max(big.w, LABEL_W), big.h + BUBBLE_H, FLOOR_MARGIN);
-      const pos = spot(i, list.length, floor);
-      const ch = (this.chars[a.address] ??= { from: pos, to: pos, start: now, dur: 1, dir: "right", restUntil: now, walking: false });
+      const w = sheet ? sheet.fw * scale : PLACEHOLDER;
+      const h = sheet ? sheet.fh * scale : PLACEHOLDER;
+      const big = bigs[i];
+      const cell = cells[this.cells[a.address]];
+      const labelW = labelFor(cell, big.h, LABEL);
+      const floor = cellFloor(cell, Math.max(big.w, labelW), big.h, labelW ? LABEL_H : 0);
+      const cellKey = `${cell.x},${cell.y},${cell.w},${cell.h}`;
+      const mid = { x: (floor.x0 + floor.x1) / 2, y: (floor.y0 + floor.y1) / 2 };
+      const ch = (this.chars[a.address] ??= { from: mid, to: mid, start: now, dur: 1, dir: "right", restUntil: now, walking: false, cellKey });
+      // Its cell moved (agents came or went, or the room resized): jump into it rather than walk across others.
+      if (ch.cellKey !== cellKey) {
+        const p = clampToFloor(positionAt(ch, now), floor);
+        Object.assign(ch, { from: p, to: p, start: now, dur: 1, restUntil: now, walking: false, cellKey });
+      }
       ch.floor = floor;
       // Stopped working: stop where it is now, or it would slide to its target in the standing pose.
       if (mood !== "working" && ch.walking) {
@@ -298,13 +313,9 @@ export default class AgentOffice extends View {
       ch.to = clampToFloor(ch.to, floor);
       const text = mood === "working" ? bubbleText(a) : null;
       const box = text && bubbleBox(text, ch.to.x, roomW);
-      return { a, meta, sheet, mood, w, h, ch, text, box };
+      return { a, meta, scale, sheet, mood, w, h, ch, text, box, labelW };
     });
 
-    // Labels sit under the feet; only labels running into each other are hidden.
-    const crowded = overlappingIds(
-      items.map((it) => ({ id: it.a.address, x: it.ch.to.x - LABEL_W / 2, y: it.ch.to.y, w: LABEL_W, h: LABEL_H })),
-    );
     // Overlapping bubbles: the most recently changed agent's wins.
     const talking = pickBubbles(
       items
@@ -314,13 +325,7 @@ export default class AgentOffice extends View {
     const tabs = new Map(spaces().flatMap((s) => s.tabs).map((tab) => [tab.id, tab]));
     // Lower feet are nearer: draw them last.
     const drawn = [...items].sort((p, q) => p.ch.to.y - q.ch.to.y);
-    this.order = drawn.map((it) => it.a.address);
-    const front = this.frontHovered();
-    return room.children(
-      drawn.map((it) =>
-        this.character(t, it, tabs.get(it.a.tab), !crowded.has(it.a.address) || front === it.a.address, talking.has(it.a.address)),
-      ),
-    );
+    return room.children(drawn.map((it) => this.character(t, it, tabs.get(it.a.tab), talking.has(it.a.address))));
   }
 
   // Static background, recomputed only when the room's size changes; divs are rebuilt each render.
@@ -336,8 +341,10 @@ export default class AgentOffice extends View {
     });
   }
 
-  character(t, { a, meta, sheet, mood, w, h, ch, text, box }, tab, withLabel, withBubble) {
-    const bw = Math.max(w, LABEL_W);
+  character(t, { a, scale, sheet, mood, w, h, ch, text, box, labelW }, tab, withBubble) {
+    // A tag with no room in the cell shows at full width while hovered.
+    const tagW = labelW || (this.hovered.has(a.address) ? LABEL_W : 0);
+    const bw = Math.max(w, tagW);
     const left = Math.round(ch.to.x - bw / 2);
     const mark =
       mood === "blocked" ? ["!", t.blocked]
@@ -349,13 +356,13 @@ export default class AgentOffice extends View {
     let body;
     if (sheet) {
       const col = mood === "working" ? this.tick % sheet.frames : 0;
-      const off = cropOffset(sheet.fw, sheet.fh, col, sheetRow(sheet.rows, mood === "sleep" ? "sleep" : ch.dir), meta.scale);
+      const off = cropOffset(sheet.fw, sheet.fh, col, sheetRow(sheet.rows, mood === "sleep" ? "sleep" : ch.dir), scale);
       body = div()
         .relative()
         .overflow_hidden()
         .w(w)
         .h(h)
-        .child(image(sheet.path).absolute().left(off.left).top(off.top).w(sheet.w * meta.scale).h(sheet.h * meta.scale));
+        .child(image(sheet.path).absolute().left(off.left).top(off.top).w(sheet.w * scale).h(sheet.h * scale));
     } else {
       // No pulse: loop() redraws the window ~30 times a second even while everyone rests (design §6).
       body = div().size(PLACEHOLDER).rounded_full().bg(t.dim);
@@ -363,7 +370,7 @@ export default class AgentOffice extends View {
 
     const icon = a.program?.icon;
     const label = h_flex()
-      .max_w(LABEL_W)
+      .max_w(tagW)
       .h(LABEL_H)
       .px(4)
       .gap(3)
@@ -422,8 +429,6 @@ export default class AgentOffice extends View {
             cx.notify();
           })
           .on_click((_, cx) => {
-            const front = this.frontHovered();
-            if (front && front !== a.address) return; // a character in front of this one takes the click
             cx.stop_propagation();
             if (a.pane) run("pane.focus", { pane: a.pane });
             else run("agent.focus", { terminal: a.address });
@@ -445,6 +450,6 @@ export default class AgentOffice extends View {
             ),
           ),
       )
-      .when(withLabel, (el) => el.child(label));
+      .when(tagW > 0, (el) => el.child(label));
   }
 }
