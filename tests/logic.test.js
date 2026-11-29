@@ -40,7 +40,7 @@ test("office shown", () => {
   assert.equal(officeShown(null), true);
 });
 test("title cleaning and bubble text", () => {
-  assert.equal(cleanTitle("✳ 증평 빅데이터 분석·현황 페이지 진행 현황"), "증평 빅데이터 분석·현황 페이지 진행 현황");
+  assert.equal(cleanTitle("✳ 주간 회의록 정리·요약 초안 작성"), "주간 회의록 정리·요약 초안 작성");
   assert.equal(cleanTitle("⠋ - Thinking"), "Thinking");
   assert.equal(cleanTitle("[ ! ] fix login"), "fix login");
   assert.equal(cleanTitle("[web] login"), "[web] login");
@@ -181,19 +181,46 @@ test("cells: inside the floor, never overlapping, one per character", () => {
     }
   }
 });
-test("cells: grids that hold bubble + sprite + tag come first, then sprite + tag", () => {
+test("cells: grids that hold bubble + tag come first, then tag, then sprite + mark alone", () => {
   // 268×189 room: 4 agents 2×2; 5 go 3×2 (tags cut) rather than 2×3 (60px rows, no room for the 76px box)
   const area = { x: 4, y: 4, w: 260, h: 181 };
   assert.deepEqual(planCells(4, area, sprite)[3], { x: 134, y: 95, w: 130, h: 90 });
   assert.deepEqual(planCells(5, area, sprite)[0], { x: 4, y: 4, w: 87, h: 91 });
   // 150×150: 1×2 (150×75) is roomier but too short for the bubble; 2×1 (75×150) holds everything
   assert.equal(planCells(2, { x: 0, y: 0, w: 150, h: 150 }, sprite)[1].x, 75);
-  // 180×70: no grid holds the bubble; 2×2 (90×35) is roomier but hides the tags, 4×1 (45×70) keeps them
+  // 282×120: 3×2 (94×60) is roomier but too short for the tag; 6×1 (47×120) holds a 40px tag and the bubble
+  assert.equal(planCells(6, { x: 0, y: 0, w: 282, h: 120 }, sprite)[5].y, 0);
+  // 180×70: 2×2 (90×35) is roomier but too short for the sprite; 4×1 (45×70) holds sprite + mark (tag too narrow)
   assert.equal(planCells(4, { x: 0, y: 0, w: 180, h: 70 }, sprite)[3].y, 0);
+});
+// Wiring planCells → labelFor → bubbleFits → reach on the cells it really makes: everything shown fits its cell.
+// Left out on purpose: a cell narrower or shorter than sprite + mark alone, where the character stands in the middle
+// and overlaps; that only happens when no grid at all has cells that big (checked here too).
+test("cells: what each real cell shows fits inside it", () => {
+  for (const W of [160, 268, 420])
+    for (const sp of [{ w: 32, h: 40 }, { w: 40, h: 56 }, { w: 48, h: 56 }, { w: 44, h: 44 }]) {
+      const area = { x: 4, y: 4, w: W - 8, h: 181 };
+      const bare = reach(sp, 0, false);
+      for (let n = 1; n <= 14; n++) {
+        const msg = `${W} ${sp.w}x${sp.h} n=${n}`;
+        for (const cell of planCells(n, area, sp)) {
+          if (cell.w < bare.l + bare.r || cell.h < bare.u + bare.d) {
+            for (let cols = 1; cols <= n; cols++) {
+              const ok = Math.floor(area.w / cols) >= bare.l + bare.r && Math.floor(area.h / Math.ceil(n / cols)) >= bare.u + bare.d;
+              assert.ok(!ok, `${msg}: ${cols} columns would have held the sprite`);
+            }
+            continue;
+          }
+          const tag = labelFor(cell, sp);
+          const r = reach(sp, tag, bubbleFits(cell, sp.h, tag));
+          assert.ok(r.l + r.r <= cell.w && r.u + r.d <= cell.h, `${msg} ${JSON.stringify(cell)} tag=${tag}`);
+        }
+      }
+    }
 });
 test("cells: feet keep sprite, mark, tag and bubble in the cell", () => {
   const cell = { x: 134, y: 95, w: 130, h: 90 };
-  const tagW = labelFor(cell, 40);
+  const tagW = labelFor(cell, sprite);
   const r = reach(sprite, tagW, bubbleFits(cell, 40, tagW));
   assert.deepEqual(r, { l: 52, r: 52, u: 40 + BUBBLE_H + 2, d: TAG_H });
   const f = cellFloor(cell, r);
@@ -213,10 +240,13 @@ test("cells: feet keep sprite, mark, tag and bubble in the cell", () => {
   assert.equal(s.x0, 10);
 });
 test("cells: tag width and bubble room", () => {
-  assert.equal(labelFor({ w: 130, h: 90 }, 40), 104);
-  assert.equal(labelFor({ w: 86, h: 90 }, 40), 86);
-  assert.equal(labelFor({ w: 39, h: 90 }, 40), 0);
-  assert.equal(labelFor({ w: 86, h: 64 }, 40), 0); // 9 (mark) + 40 + 16 = 65
+  assert.equal(labelFor({ w: 130, h: 90 }, sprite), 104);
+  assert.equal(labelFor({ w: 86, h: 90 }, sprite), 86);
+  // the mark sticks out 11px right of the sprite: a 65px cell leaves 2·65 − 48 − 22 = 60 for a tag beside a 48px sprite
+  assert.equal(labelFor({ w: 65, h: 90 }, { w: 48, h: 56 }), 60);
+  assert.equal(labelFor({ w: 50, h: 90 }, sprite), 46);
+  assert.equal(labelFor({ w: 45, h: 90 }, sprite), 0); // 36 < 40
+  assert.equal(labelFor({ w: 86, h: 64 }, sprite), 0); // 9 (mark) + 40 + 16 = 65
   assert.equal(bubbleFits({ w: 86, h: 76 }, 40, 86), true); // 20 + 40 + 16
   assert.equal(bubbleFits({ w: 86, h: 75 }, 40, 86), false);
   assert.equal(bubbleFits({ w: 86, h: 60 }, 40, 0), true); // no tag shown: 20 + 40
@@ -235,7 +265,7 @@ test("cells: assignment is stable", () => {
 test("bubble box stays in its cell", () => {
   const cell = { x: 134, y: 95, w: 130, h: 90 };
   assert.deepEqual(bubbleBox("ab", 200, cell), { x: 188, w: 25 });
-  const long = bubbleBox("증평 빅데이터 분석·현황 페이지 진행 현황 정리", 150, cell);
+  const long = bubbleBox("주간 회의록 정리·요약 초안 작성과 검토 요청", 150, cell);
   assert.deepEqual(long, { x: 136, w: 126 });
   for (const x of [0, 140, 260, 999]) {
     const b = bubbleBox("Refactor auth", x, cell);

@@ -292,7 +292,7 @@ export default class AgentOffice extends View {
       const h = sheet ? sheet.fh * scale : PLACEHOLDER;
       const big = bigs[i];
       const cell = cells[this.cells[a.address]];
-      const labelW = labelFor(cell, big.h);
+      const labelW = labelFor(cell, big);
       // Decided by the cell, not the mood, so the feet don't jump when a bubble comes and goes.
       const bubble = bubbleFits(cell, big.h, labelW);
       const floor = cellFloor(cell, reach(big, labelW, bubble));
@@ -311,7 +311,11 @@ export default class AgentOffice extends View {
         Object.assign(ch, { from: p, to: p, start: now, dur: STOP_MS, walking: false });
       }
       ch.to = clampToFloor(ch.to, floor);
-      const text = mood === "working" && bubble ? bubbleText(a) : null;
+      const said = mood === "working" && bubble ? bubbleText(a) : null;
+      // A bubble new mid-walk has nothing to slide from and would appear over the target: it waits for the arrival
+      // (the 400ms frame timer redraws then).
+      const text = said && (ch.talking || now >= ch.start + ch.dur) ? said : null;
+      ch.talking = Boolean(text);
       const box = text && bubbleBox(text, ch.to.x, cell);
       return { a, meta, scale, sheet, mood, w, h, ch, text, box, labelW };
     });

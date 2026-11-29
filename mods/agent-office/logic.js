@@ -213,17 +213,21 @@ export const reach = (sprite, tagW, bubble) => ({
 });
 
 // The floor split into rows×cols cells, one character each, so characters never overlap (walking included).
-// Cells that hold bubble + sprite + tag come first, then sprite + tag (a short cell hides what doesn't fit, a narrow
-// one only cuts the tag), then the grid whose cells hold the full box most comfortably; fewer cells on a tie.
+// Ranked by what every cell can show inside it: bubble + tag, then tag, then sprite + mark alone, then nothing fits;
+// then the grid whose cells hold the full box most comfortably; fewer cells on a tie.
 export function planCells(n, area, sprite) {
   const full = reach(sprite, TAG_W, true);
-  const noBubble = reach(sprite, TAG_W, false);
   const [boxW, boxH] = [full.l + full.r, full.u + full.d];
   let best = null;
   for (let cols = 1; cols <= Math.max(1, n); cols++) {
     const rows = Math.ceil(Math.max(1, n) / cols);
     const [w, h] = [area.w / cols, area.h / rows];
-    const tier = w < MIN_W ? 0 : h >= boxH ? 2 : h >= noBubble.u + noBubble.d ? 1 : 0;
+    // Rounded cell edges leave every cell at least the floor of the even share.
+    const cell = { w: Math.floor(w), h: Math.floor(h) };
+    const tag = labelFor(cell, sprite);
+    const bubble = bubbleFits(cell, sprite.h, tag);
+    const r = reach(sprite, tag, bubble);
+    const tier = r.l + r.r > cell.w || r.u + r.d > cell.h ? 0 : !tag ? 1 : bubble ? 3 : 2;
     const room = Math.min(w / boxW, h / boxH);
     if (!best || tier > best.tier || (tier === best.tier && room > best.room)) best = { cols, rows, tier, room };
   }
@@ -255,8 +259,12 @@ export function assignCells(addresses, prev, count) {
   return out;
 }
 
-// Name tag width in a cell: capped at TAG_W, 0 (hidden) when narrower than MIN_W or too short for mark + sprite + tag.
-export const labelFor = (cell, spriteH) => (cell.w >= MIN_W && cell.h >= RISE + spriteH + TAG_H ? Math.min(TAG_W, cell.w) : 0);
+// Name tag width in a cell: the widest that fits beside the mark (the tag is centred on the feet, the mark sticks out
+// right of the sprite), capped at TAG_W; 0 (hidden) when under MIN_W or the cell is too short for mark + sprite + tag.
+export function labelFor(cell, sprite) {
+  const w = Math.min(TAG_W, cell.w, 2 * cell.w - sprite.w - 2 * OUT);
+  return w >= MIN_W && cell.h >= RISE + sprite.h + TAG_H ? w : 0;
+}
 
 // The tag wins the height: the bubble only gets a cell with room for it on top of sprite + shown tag.
 export const bubbleFits = (cell, spriteH, tagW) => cell.w >= MIN_W && cell.h >= ABOVE + spriteH + (tagW ? TAG_H : 0);
