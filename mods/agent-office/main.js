@@ -298,7 +298,8 @@ export default class AgentOffice extends View {
       const floor = cellFloor(cell, reach(big, labelW, bubble));
       const cellKey = `${cell.x},${cell.y},${cell.w},${cell.h}`;
       const mid = { x: (floor.x0 + floor.x1) / 2, y: (floor.y0 + floor.y1) / 2 };
-      const ch = (this.chars[a.address] ??= { from: mid, to: mid, start: now, dur: 1, dir: "right", restUntil: now, walking: false, cellKey });
+      // talking: a new character isn't mid-walk, so a working one shows its bubble at once.
+      const ch = (this.chars[a.address] ??= { from: mid, to: mid, start: now, dur: 1, dir: "right", restUntil: now, walking: false, cellKey, talking: true });
       // Its cell moved (agents came or went, or the room resized): jump into it rather than walk across others.
       if (ch.cellKey !== cellKey) {
         const p = clampToFloor(positionAt(ch, now), floor);
