@@ -12,11 +12,12 @@ import {
   bubbleText,
   assignPokemon,
   prunePicks,
-  pickBubbles,
   bubbleBox,
   planCells,
   assignCells,
   labelFor,
+  bubbleFits,
+  reach,
   cellFloor,
   clampToFloor,
   randomTarget,
@@ -28,16 +29,16 @@ import {
   sheetRow,
   cropOffset,
   scaleFor,
+  TAG_W,
+  TAG_H,
+  BUBBLE_H,
+  MARK,
 } from "./logic.js";
 import { loadSprite } from "./sprites.js";
 import { checkClaudeFailed } from "./claude.js";
 import { roomRects } from "./room.js";
 
 const HEADER_H = 30;
-const LABEL_W = 104;
-const LABEL_H = 16;
-const BUBBLE_H = 18;
-const LABEL = { max: LABEL_W, min: 40, h: LABEL_H };
 const PAD = 4;
 const PLACEHOLDER = 28;
 const SPRITE_RETRY_MS = 60000;
@@ -275,13 +276,10 @@ export default class AgentOffice extends View {
       this.ensureSprite(ids[a.address], now, cx);
       return ready(this.sprites[ids[a.address]]);
     });
-    // One cell per character. Head room above the top row for the bubble; bubbles may cross into other cells.
-    const area = { x: PAD, y: PAD + BUBBLE_H + 2, w: roomW - 2 * PAD, h: roomH - 2 * PAD - BUBBLE_H - 2 };
+    // One cell per character, each holding its bubble, sprite, mark and tag.
+    const area = { x: PAD, y: PAD, w: roomW - 2 * PAD, h: roomH - 2 * PAD };
     const bigs = metas.map(biggest);
-    const cells = planCells(list.length, area, {
-      w: Math.max(LABEL_W, ...bigs.map((b) => b.w)),
-      h: Math.max(...bigs.map((b) => b.h)) + LABEL_H,
-    });
+    const cells = planCells(list.length, area, { w: Math.max(...bigs.map((b) => b.w)), h: Math.max(...bigs.map((b) => b.h)) });
     this.cells = assignCells(list.map((a) => a.address), this.cells, cells.length);
 
     const items = list.map((a, i) => {
@@ -294,8 +292,10 @@ export default class AgentOffice extends View {
       const h = sheet ? sheet.fh * scale : PLACEHOLDER;
       const big = bigs[i];
       const cell = cells[this.cells[a.address]];
-      const labelW = labelFor(cell, big.h, LABEL);
-      const floor = cellFloor(cell, Math.max(big.w, labelW), big.h, labelW ? LABEL_H : 0);
+      const labelW = labelFor(cell, big.h);
+      // Decided by the cell, not the mood, so the feet don't jump when a bubble comes and goes.
+      const bubble = bubbleFits(cell, big.h, labelW);
+      const floor = cellFloor(cell, reach(big, labelW, bubble));
       const cellKey = `${cell.x},${cell.y},${cell.w},${cell.h}`;
       const mid = { x: (floor.x0 + floor.x1) / 2, y: (floor.y0 + floor.y1) / 2 };
       const ch = (this.chars[a.address] ??= { from: mid, to: mid, start: now, dur: 1, dir: "right", restUntil: now, walking: false, cellKey });
@@ -311,21 +311,41 @@ export default class AgentOffice extends View {
         Object.assign(ch, { from: p, to: p, start: now, dur: STOP_MS, walking: false });
       }
       ch.to = clampToFloor(ch.to, floor);
-      const text = mood === "working" ? bubbleText(a) : null;
-      const box = text && bubbleBox(text, ch.to.x, roomW);
+      const text = mood === "working" && bubble ? bubbleText(a) : null;
+      const box = text && bubbleBox(text, ch.to.x, cell);
       return { a, meta, scale, sheet, mood, w, h, ch, text, box, labelW };
     });
 
-    // Overlapping bubbles: the most recently changed agent's wins.
-    const talking = pickBubbles(
-      items
-        .filter((it) => it.text)
-        .map((it) => ({ id: it.a.address, x: it.box.x, y: it.ch.to.y - it.h - BUBBLE_H - 2, w: it.box.w, h: BUBBLE_H, seq: it.a.seq })),
-    );
     const tabs = new Map(spaces().flatMap((s) => s.tabs).map((tab) => [tab.id, tab]));
     // Lower feet are nearer: draw them last.
     const drawn = [...items].sort((p, q) => p.ch.to.y - q.ch.to.y);
-    return room.children(drawn.map((it) => this.character(t, it, tabs.get(it.a.tab), talking.has(it.a.address))));
+    return room
+      .children(drawn.map((it) => this.character(t, it, tabs.get(it.a.tab))))
+      .children(items.filter((it) => it.text).map((it) => this.bubble(t, it)));
+  }
+
+  // Above the head, inside its cell: bubbleBox clamped the box there, the floor left room above.
+  // Its own element sliding between two boxes in the cell, so every point of a walk stays in the cell too
+  // (as a child of the character, its offset and the character's slide drifted apart mid-walk).
+  bubble(t, { a, h, ch, text, box }) {
+    return h_flex()
+      .id(`bubble-${a.address}`)
+      .absolute()
+      .left(box.x)
+      .top(Math.round(ch.to.y - h) - BUBBLE_H - 2)
+      .transition("left", { duration: ch.dur, easing: "linear" })
+      .transition("top", { duration: ch.dur, easing: "linear" })
+      .w(box.w) // ≤ cell width - 4 (bubbleBox caps it)
+      .h(BUBBLE_H)
+      .px(6)
+      .items_center()
+      .rounded(6)
+      .bg(t.raised)
+      .border(1)
+      .border_color(t.border)
+      .text_size(11)
+      .text_color(t.foreground)
+      .child(div().min_w(0).truncate().child(text));
   }
 
   // Static background, recomputed only when the room's size changes; divs are rebuilt each render.
@@ -341,9 +361,9 @@ export default class AgentOffice extends View {
     });
   }
 
-  character(t, { a, scale, sheet, mood, w, h, ch, text, box, labelW }, tab, withBubble) {
+  character(t, { a, scale, sheet, mood, w, h, ch, labelW }, tab) {
     // A tag with no room in the cell shows at full width while hovered.
-    const tagW = labelW || (this.hovered.has(a.address) ? LABEL_W : 0);
+    const tagW = labelW || (this.hovered.has(a.address) ? TAG_W : 0);
     const bw = Math.max(w, tagW);
     const left = Math.round(ch.to.x - bw / 2);
     const mark =
@@ -371,7 +391,7 @@ export default class AgentOffice extends View {
     const icon = a.program?.icon;
     const label = h_flex()
       .max_w(tagW)
-      .h(LABEL_H)
+      .h(TAG_H)
       .px(4)
       .gap(3)
       .items_center()
@@ -384,26 +404,6 @@ export default class AgentOffice extends View {
       )
       .child(div().min_w(0).truncate().child(labelOf(a, tab)));
 
-    // Above the head, inside the room: its box was clamped there by bubbleBox.
-    const bubble = () =>
-      h_flex()
-        .absolute()
-        .left(box.x - left)
-        // Slides with the character: both ends of the walk keep the bubble in the room, so every point between does too.
-        .transition("left", { duration: ch.dur, easing: "linear" })
-        .top(-(BUBBLE_H + 2))
-        .w(box.w) // ≤ room width - 16 (bubbleBox caps it)
-        .h(BUBBLE_H)
-        .px(6)
-        .items_center()
-        .rounded(6)
-        .bg(t.raised)
-        .border(1)
-        .border_color(t.border)
-        .text_size(11)
-        .text_color(t.foreground)
-        .child(div().min_w(0).truncate().child(text));
-
     return v_flex()
       .id(`ch-${a.address}`)
       .absolute()
@@ -413,9 +413,8 @@ export default class AgentOffice extends View {
       .transition("top", { duration: ch.dur, easing: "linear" })
       .w(bw)
       .items_center()
-      .when(withBubble, (el) => el.child(bubble()))
       .child(
-        // Hover and click on the sprite's frame only, not the wider box with the label and bubble.
+        // Hover and click on the sprite's frame only, not the wider box with the label.
         div()
           .id(`hit-${a.address}`)
           .relative()
@@ -436,14 +435,18 @@ export default class AgentOffice extends View {
           .child(body)
           .when(Boolean(mark), (el) =>
             el.child(
-              div()
+              // Just outside the top-right corner, so even a 0.5x sprite keeps its face; reach() counts its size.
+              h_flex()
                 .absolute()
-                .top(-2)
-                .left(w - 6)
-                .px(2)
-                .rounded(3)
+                .top(MARK.overlap - MARK.h)
+                .left(w - MARK.overlap)
+                .w(MARK.w)
+                .h(MARK.h)
+                .justify_center()
+                .items_center()
+                .rounded(2)
                 .bg(t.chrome) // readable on the patterned floor
-                .text_size(13)
+                .text_size(9.5)
                 .font_bold()
                 .text_color(mark[1])
                 .child(mark[0]),

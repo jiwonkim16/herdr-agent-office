@@ -173,14 +173,6 @@ export function prunePicks(picks, max = PICKS_MAX) {
   return Object.fromEntries(entries.slice(Math.max(0, entries.length - max)));
 }
 
-const intersects = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-
-export function pickBubbles(items) {
-  const picked = [];
-  for (const it of [...items].sort((a, b) => b.seq - a.seq)) if (!picked.some((p) => intersects(p, it))) picked.push(it);
-  return new Set(picked.map((p) => p.id));
-}
-
 export const clampToFloor = (p, f) => ({
   x: Math.min(f.x1, Math.max(f.x0, p.x)),
   y: Math.min(f.y1, Math.max(f.y0, p.y)),
@@ -201,16 +193,39 @@ export function positionAt(m, now) {
 
 export const facing = (fromX, toX, prev) => (toX > fromX ? "right" : toX < fromX ? "left" : prev);
 
+// Sizes around a character, in px. The bubble sits above the sprite, the name tag under it,
+// the status mark just outside the sprite's top-right corner (overlapping it by MARK.overlap).
+export const TAG_W = 104;
+export const TAG_H = 16;
+export const BUBBLE_H = 18;
+export const MIN_W = 40; // narrower cells hide the tag and the bubble
+export const MARK = { w: 14, h: 12, overlap: 3 };
+const ABOVE = BUBBLE_H + 2;
+const RISE = MARK.h - MARK.overlap;
+const OUT = MARK.w - MARK.overlap;
+
+// How far a character reaches from its feet: left/right/up/down. A cell without the bubble still keeps room for the mark.
+export const reach = (sprite, tagW, bubble) => ({
+  l: Math.max(sprite.w / 2, tagW / 2),
+  r: Math.max(sprite.w / 2 + OUT, tagW / 2),
+  u: sprite.h + (bubble ? ABOVE : RISE),
+  d: tagW ? TAG_H : 0,
+});
+
 // The floor split into rows×cols cells, one character each, so characters never overlap (walking included).
-// Cells tall enough for sprite + name tag come first (a narrow cell only cuts the tag, a short one hides it),
-// then the grid whose cells hold the box most comfortably; fewer cells on a tie.
-export function planCells(n, area, box) {
+// Cells that hold bubble + sprite + tag come first, then sprite + tag (a short cell hides what doesn't fit, a narrow
+// one only cuts the tag), then the grid whose cells hold the full box most comfortably; fewer cells on a tie.
+export function planCells(n, area, sprite) {
+  const full = reach(sprite, TAG_W, true);
+  const noBubble = reach(sprite, TAG_W, false);
+  const [boxW, boxH] = [full.l + full.r, full.u + full.d];
   let best = null;
   for (let cols = 1; cols <= Math.max(1, n); cols++) {
     const rows = Math.ceil(Math.max(1, n) / cols);
-    const tall = area.h / rows >= box.h;
-    const room = Math.min(area.w / cols / box.w, area.h / rows / box.h);
-    if (!best || (tall && !best.tall) || (tall === best.tall && room > best.room)) best = { cols, rows, tall, room };
+    const [w, h] = [area.w / cols, area.h / rows];
+    const tier = w < MIN_W ? 0 : h >= boxH ? 2 : h >= noBubble.u + noBubble.d ? 1 : 0;
+    const room = Math.min(w / boxW, h / boxH);
+    if (!best || tier > best.tier || (tier === best.tier && room > best.room)) best = { cols, rows, tier, room };
   }
   const edge = (start, len, i, k) => Math.round(start + (len * i) / k);
   const cells = [];
@@ -240,23 +255,27 @@ export function assignCells(addresses, prev, count) {
   return out;
 }
 
-// Name tag width in a cell: capped at max, 0 (hidden) when narrower than min or no height left under the sprite.
-export const labelFor = (cell, spriteH, { max, min, h }) => (cell.w >= min && cell.h >= spriteH + h ? Math.min(max, cell.w) : 0);
+// Name tag width in a cell: capped at TAG_W, 0 (hidden) when narrower than MIN_W or too short for mark + sprite + tag.
+export const labelFor = (cell, spriteH) => (cell.w >= MIN_W && cell.h >= RISE + spriteH + TAG_H ? Math.min(TAG_W, cell.w) : 0);
 
-// Where the feet of a w×h sprite with a label-high tag under it may stand inside its cell. Too big: the cell's middle.
-export function cellFloor(cell, w, h, label) {
-  const span = (start, len, size) => (size >= len ? [start + (len - size) / 2, start + (len - size) / 2] : [start, start + len - size]);
-  const [l0, l1] = span(cell.x, cell.w, w);
-  const [t0, t1] = span(cell.y, cell.h, h + label);
-  return { x0: l0 + w / 2, x1: l1 + w / 2, y0: t0 + h, y1: t1 + h };
+// The tag wins the height: the bubble only gets a cell with room for it on top of sprite + shown tag.
+export const bubbleFits = (cell, spriteH, tagW) => cell.w >= MIN_W && cell.h >= ABOVE + spriteH + (tagW ? TAG_H : 0);
+
+// Where the feet may stand so the whole reach stays inside the cell. Too big: the cell's middle.
+export function cellFloor(cell, { l, r, u, d }) {
+  const span = (start, len, before, after) =>
+    before + after >= len ? Array(2).fill(start + (len - before - after) / 2 + before) : [start + before, start + len - after];
+  const [x0, x1] = span(cell.x, cell.w, l, r);
+  const [y0, y1] = span(cell.y, cell.h, u, d);
+  return { x0, x1, y0, y1 };
 }
 
-// The mod runtime can't measure text: estimate (CJK/Hangul wide), cap at the room, keep the box inside it.
-const WIDE = /[ᄀ-ᇿ⺀-꓏가-힯豈-﫿＀-￯]/u;
-export function bubbleBox(text, x, roomW, pad = 8) {
+// The mod runtime can't measure text: estimate (CJK/Hangul wide), cap at the cell, keep the box inside it.
+const WIDE = /[ᄀ-ᇿ⺀-꓏가-힯豈-﫿＀-￯]/u;
+export function bubbleBox(text, x, cell, pad = 2) {
   const textW = [...text].reduce((s, c) => s + (WIDE.test(c) ? 11 : 6.5), 0);
-  const w = Math.min(roomW - 2 * pad, Math.ceil(textW) + 12);
-  return { x: Math.min(roomW - pad - w, Math.max(pad, Math.round(x - w / 2))), w };
+  const w = Math.min(cell.w - 2 * pad, Math.ceil(textW) + 12);
+  return { x: Math.min(cell.x + cell.w - pad - w, Math.max(cell.x + pad, Math.round(x - w / 2))), w };
 }
 
 // A failure found by a late check is dropped if the agent started a new turn meanwhile.
