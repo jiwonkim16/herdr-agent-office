@@ -31,6 +31,7 @@ const ROOM = { x: 0, y: 0, w: 116, h: 78 };
 const ROOM_WALL = 14;
 // Main characters are drawn this much bigger than Office scale, so they stand clearly above the sub-agent faces.
 const PARTY_ZOOM = 1.5;
+const BODY_H = 44;
 // Fixed size, so computed once; divs are rebuilt each render.
 const ROOM_BG = slotRoomRects(ROOM.w, ROOM.h, ROOM_WALL);
 // The type arena in the same room: background cropped to cover, platform at 0.7× (ellipse ~90px wide).
@@ -97,14 +98,22 @@ export function face(meta, size, scale, mood, tick = 0) {
     );
 }
 
-// Biggest frame of the sprite at Office scale (shrunk only if taller or wider than the room allows), so the feet don't jump when sheets swap.
+// Main character size. With the body box known (meta.face, idle frame) one scale for every sheet makes the visible body BODY_H tall,
+// limited only by the room (transparent margins may spill out; the room clips them). Feet = the body's bottom edge.
+// Without it: biggest frame at Office scale × PARTY_ZOOM, shrunk to fit the room.
+// Returns the scale, the size used for the walking range (w, h), and where the idle frame sits relative to the feet (dx, below).
 function fit(meta) {
+  const b = meta.face;
+  if (b) {
+    const scale = Math.min(BODY_H / b.h, (ROOM.h - 4) / b.h, (ROOM.w * 0.6) / b.w);
+    return { scale, w: b.w * scale, h: b.h * scale, dx: (meta.idle.fw / 2 - (b.x + b.w / 2)) * scale, below: (meta.idle.fh - b.y - b.h) * scale };
+  }
   const s = scaleFor(meta.walk.fh) * PARTY_ZOOM;
   const sheets = [meta.walk, meta.idle, meta.sleep];
   const w = Math.max(...sheets.map((x) => x.fw * s));
   const h = Math.max(...sheets.map((x) => x.fh * s));
   const k = Math.min(1, (ROOM.h - 4) / h, (ROOM.w * 0.6) / w);
-  return { scale: s * k, w: w * k, h: h * k };
+  return { scale: s * k, w: w * k, h: h * k, dx: 0, below: 0 };
 }
 
 export default class Party {
@@ -416,7 +425,7 @@ export default class Party {
   // The walking character inside its slot's room (Office's walk, one cell = the room).
   // On an arena the feet stay on the platform as far as the room allows.
   walker(a, mood, meta, arena, now) {
-    const { scale, w: bw, h: bh } = fit(meta);
+    const { scale, w: bw, h: bh, dx, below } = fit(meta);
     const floor = arena
       ? onPlatform(cellFloor(ROOM, { l: bw / 2, r: bw / 2, u: bh, d: 0 }), ARENA.band)
       : cellFloor(ROOM, { l: bw / 2, r: bw / 2, u: Math.max(bh, ROOM_WALL + 4), d: 0 });
@@ -435,8 +444,8 @@ export default class Party {
     return div()
       .id(`walk-${a.address}`)
       .absolute()
-      .left(Math.round(ch.to.x - w / 2))
-      .top(Math.round(ch.to.y - h))
+      .left(Math.round(ch.to.x + dx - w / 2))
+      .top(Math.round(ch.to.y + below - h))
       .transition("left", { duration: ch.dur, easing: "linear" })
       .transition("top", { duration: ch.dur, easing: "linear" })
       .w(w)
