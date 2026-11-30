@@ -15,6 +15,10 @@ export default class AgentOffice extends View {
     this.role.init?.(p, cx);
   }
 
+  close(cx) {
+    return this.role.close?.(cx);
+  }
+
   render(cx) {
     return this.role.render(cx);
   }

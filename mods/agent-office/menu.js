@@ -1,7 +1,7 @@
 // The Menu block: spaces as a double-bordered RPG-style list (click = go, right-click = space menu, + = new space).
 import { div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, agents, run, openOverlay, theme, shared } from "herdr";
+import { spaces, agents, run, openOverlay, theme, shared, settings } from "herdr";
 import { menuRows, spaceMarks, isRail } from "./party-logic.js";
 
 // Layout menu px 150 = root p4 × 2 + box border/padding 3 × 2 + inner border 1 × 2 + HEADER_H + 5 × ROW_H.
@@ -38,8 +38,9 @@ export default class Menu {
     }
 
     const root = v_flex().id("menu-root").size_full().min_h(0).p(4).bg(t.chrome).on_size_change((size, cx) => {
-      if (size.width !== this.width) {
-        this.width = size.width;
+      const width = size.width / (Number(settings().zoom) || 1);
+      if (width !== this.width) {
+        this.width = width;
         cx.notify();
       }
     });

@@ -89,7 +89,7 @@ herdr-app do layout.switch '{"name":"main"}'
 | 위치 | 내용 |
 |---|---|
 | 사이드바 위 | `MENU` 상자(150px): 공간 이름 목록. 현재 공간 앞에 `▶`, 이름 앞에 공간 색 점, 이름 뒤에 대기 중 에이전트가 있으면 금색 `!`, 없고 작업 중이 있으면 초록 점. 제목줄 오른쪽 `+`는 새 공간. 5줄을 넘으면 세로로 스크롤 |
-| 사이드바 가운데 | `PARTY <n>`: 에이전트마다 슬롯 하나(이중 테두리, 작은 방 안에서 걷는 캐릭터, 이름, 상태 글, 상태 막대). 키보드가 있는 슬롯은 `▶`와 밝은 금색 테두리. 하위 에이전트는 부모 슬롯 아래 들여쓴 작은 칸. 6명을 넘으면 스크롤. 없으면 "파티가 비어 있어요" |
+| 사이드바 가운데 | `PARTY <n>`: 에이전트마다 슬롯 하나(이중 테두리, 작은 방 안에서 걷는 캐릭터, 이름, 상태 글, 상태 막대). 키보드가 있는 슬롯은 `▶`와 밝은 금색 테두리. 하위 에이전트는 부모 슬롯 아래 들여쓴 작은 칸. 창에 다 안 들어가면 스크롤. 없으면 "파티가 비어 있어요" |
 | 작업 영역 아래 | 대사 창(72px, 금색 바깥 테두리·어두운 안쪽 테두리): 왼쪽에 화자 얼굴(파티 슬롯과 같은 캐릭터, Claude Code·Codex가 아니면 프로그램 아이콘), 그 옆 첫 줄에 화자 이름(공간 이름)을 금색으로, 아래에 대사를 두 줄까지. 화자나 상태가 바뀔 때만 1초 이내로 한 글자씩 나오고 그 뒤 멈춤(같은 화자·같은 상태에서 제목만 바뀌면 바로 바뀜). 오른쪽 아래 `▼`는 장식 |
 | 그대로 | 브랜드·하단 버튼, 탭 바, pane 머리줄, Files/Changes, 상태 줄(기본 mod) |
 
@@ -106,7 +106,9 @@ herdr-app do layout.switch '{"name":"main"}'
 - 에이전트 고정(pin), "Needs you" 구역, 경과 시간 표시
 - 공간 끌어서 순서 바꾸기
 - 공간 이름 옆 git 브랜치·ahead/behind 표시, worktree 공간 자동 묶음·정렬
-- 머신별 공간 묶음
+- 머신별 공간 묶음, 머신 연결 상태·재연결·머신별 `+`
+- 에이전트 정렬 메뉴(priority), 하위 에이전트 접기
+- 새 공간 색 자동 배정(새 공간은 기본 청록 점, `spaces` mod가 있는 레이아웃으로 가면 색이 배정됨)
 - pane 없이 백그라운드로만 도는 하위 에이전트는 파티에 나오지 않음
 
 ### 설치와 전환
@@ -115,7 +117,7 @@ herdr-app do layout.switch '{"name":"main"}'
 
 ### 터미널 면적과 CPU
 
-같은 창에서 `agent-office`보다 터미널이 4줄 줄었습니다(대사 창 72px, 2026-11-30 확인). CPU는 에이전트 2명 작업 중 `top -l 31 -s 1`(첫 표본 제외 30개 평균) 기준 `main` 5.6%, `agent-party` 7.8%, `agent-office` 11.8%였습니다(2026-11-30). 측정마다 편차가 큽니다.
+같은 창에서 `agent-office`보다 터미널이 4줄 줄었습니다(대사 창 72px, 2026-11-30 확인). CPU는 에이전트 2명 작업 중 `top -l 31 -s 1`(첫 표본 제외 30개 평균) 기준 `main` 5.6%, `agent-party` 7.8%, `agent-office` 11.8%였습니다(2026-11-30, 99bdc52 기준, 최종 커밋 재측정 필요(미확인)). 측정마다 편차가 큽니다.
 
 ## 제거
 
@@ -126,6 +128,8 @@ herdr-app do layout.switch '{"name":"main"}'
 | `~/.config/herdr-app/layouts/agent-office.json` | 레이아웃 |
 | `~/.config/herdr-app/mods/agent-office/` | 모드 코드·글꼴·배경 그림 |
 | `~/.config/herdr-app/shared.json`의 `agent-office` 항목 | 포켓몬 배정(지우지 않아도 동작에 영향 없음) |
+| `~/.config/herdr-app/layouts/agent-party.json` | Agent Party를 설치했다면 이 레이아웃(남기면 깨진 레이아웃이 `cmd-shift-l` 순환에 남음) |
+| `~/.config/herdr-app/shared.json`의 `agent-office.moods` | Agent Party의 상태 기록(`agent-office` 항목 안) |
 | `~/.config/herdr-app/data/agent-office/` | 내려받은 그림 캐시(`sprites/`)와 모드 저장소(`store.json`: 크기·타이머 기록) |
 
 이 모드의 그림 캐시는 `data/agent-office/` 아래에 있고 `mods/agent-office/.cache`는 쓰지 않습니다. 그래도 `mods/agent-office/` 폴더를 지우면 함께 사라집니다.
