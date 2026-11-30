@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, planCells, assignCells, labelFor, bubbleFits, reach, cellFloor, bubbleBox, TAG_H, BUBBLE_H, MARK, nextFailCheck, keepFailure } from "../mods/agent-office/logic.js";
+import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, planCells, assignCells, labelFor, bubbleFits, reach, cellFloor, bubbleBox, TAG_H, BUBBLE_H, MARK, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows } from "../mods/agent-office/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);
@@ -317,4 +317,26 @@ test("faceLayout: body centered in the cell; capped by scale; other sheets botto
   const wl = faceLayout(idle, box, walk, 0, 0, 40, Infinity);
   assert.equal(wl.top + wl.h, g.top + g.h);
   assert.equal(wl.left + wl.w / 2, g.left + g.w / 2);
+});
+test("pickPokemon: overwrites and moves the pane to the newest place", () => {
+  const out = pickPokemon({ p1: 1, p2: 2, p3: 3 }, "p1", 25);
+  assert.deepEqual(Object.entries(out), [["p2", 2], ["p3", 3], ["p1", 25]]);
+});
+test("pickPokemon: prune keeps the fresh pick", () => {
+  const out = pickPokemon({ p1: 1, p2: 2, p3: 3 }, "p1", 25, 2);
+  assert.deepEqual(out, { p3: 3, p1: 25 });
+});
+test("rerollPokemon: skips used and current", () => {
+  const used = Array.from({ length: 151 }, (_, i) => i + 1).filter((n) => n !== 7 && n !== 9);
+  assert.equal(rerollPokemon(9, used, () => 0), 7);
+  assert.equal(rerollPokemon(9, used, () => 0.99), 7);
+});
+test("rerollPokemon: null when nothing is free", () => {
+  const all = Array.from({ length: 151 }, (_, i) => i + 1);
+  assert.equal(rerollPokemon(1, all, Math.random), null);
+});
+test("visibleRows: the rows on screen plus one each side, clamped", () => {
+  assert.deepEqual(visibleRows(0, 220, 44, 26), [0, 5]);
+  assert.deepEqual(visibleRows(440, 220, 44, 26), [9, 15]);
+  assert.deepEqual(visibleRows(26 * 44 - 220, 220, 44, 26), [20, 25]);
 });

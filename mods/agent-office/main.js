@@ -5,8 +5,9 @@ import Office from "./office.js";
 import Party from "./party.js";
 import Menu from "./menu.js";
 import Dialogue, { PRIVATE_KEY } from "./dialogue.js";
+import Picker from "./picker.js";
 
-const ROLES = { office: Office, party: Party, menu: Menu, dialogue: Dialogue };
+const ROLES = { office: Office, party: Party, menu: Menu, dialogue: Dialogue, picker: Picker };
 
 export default class AgentOffice extends View {
   init(p, cx) {

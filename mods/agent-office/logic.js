@@ -193,6 +193,27 @@ export function prunePicks(picks, max = PICKS_MAX) {
   return Object.fromEntries(entries.slice(Math.max(0, entries.length - max)));
 }
 
+// A user's pick becomes the newest entry, so pruning drops it last.
+export function pickPokemon(saved, pane, id, max = PICKS_MAX) {
+  const { [pane]: _, ...rest } = saved;
+  return prunePicks({ ...rest, [pane]: id }, max);
+}
+
+// A random number no other agent uses, never the current one; null when none is free.
+export function rerollPokemon(current, used, rand) {
+  const taken = new Set(used);
+  const free = [];
+  for (let n = 1; n <= DEX_COUNT; n++) if (n !== current && !taken.has(n)) free.push(n);
+  return free.length ? free[Math.floor(rand() * free.length)] : null;
+}
+
+// Rows [first, last] on screen in a scroll area of equal rows, plus `margin` rows each side.
+export function visibleRows(offsetY, viewH, rowH, rows, margin = 1) {
+  const first = Math.max(0, Math.floor(offsetY / rowH) - margin);
+  const last = Math.min(rows - 1, Math.floor((offsetY + Math.max(0, viewH - 1)) / rowH) + margin);
+  return [first, last];
+}
+
 export const clampToFloor = (p, f) => ({
   x: Math.min(f.x1, Math.max(f.x0, p.x)),
   y: Math.min(f.y1, Math.max(f.y0, p.y)),

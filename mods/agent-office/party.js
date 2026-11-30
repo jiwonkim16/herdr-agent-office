@@ -1,7 +1,7 @@
 // The Party block: every agent as a slot in the sidebar; Claude Code and Codex walk in a small room inside theirs.
 import { div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, spaces, run, theme, settings, layout, window, shared, setShared, setAgentOrder, checking } from "herdr";
+import { agents, terminals, spaces, run, theme, settings, layout, window, shared, setShared, setAgentOrder, checking, openOverlay } from "herdr";
 import {
   find,
   isOfficeAgent,
@@ -22,6 +22,7 @@ import { partyRows, isRail, arenaFor, arenaRoom, onPlatform, moodColor, markOf }
 import { Tracker } from "./tracker.js";
 import { slotRoomRects } from "./room.js";
 import { loadArena } from "./sprites.js";
+import { PICKER_W, PICKER_H } from "./picker.js";
 
 const HEADER_H = 30;
 const SLOT_H = 88;
@@ -256,11 +257,11 @@ export default class Party {
       if (rail) return this.railRow(t, a, mood, meta);
       if (r.depth === 1) {
         if (meta && mood === "working") this.subWorking = true;
-        return this.subRow(t, a, mood, meta, tabs.get(a.tab));
+        return this.subRow(t, a, mood, meta, tabs.get(a.tab), r.pokemon);
       }
       if (meta) walkers.add(a.address);
       const arena = r.pokemon ? this.arenaOf(this.arenaName(a, ids[a.address]), now, cx) : null;
-      return this.slot(t, a, mood, meta, arena, tabs.get(a.tab), now);
+      return this.slot(t, a, mood, meta, arena, tabs.get(a.tab), now, r.pokemon);
     });
     for (const k of Object.keys(this.chars)) if (!walkers.has(k)) delete this.chars[k];
 
@@ -303,8 +304,8 @@ export default class Party {
     return root;
   }
 
-  // A double-bordered box; the focused one is bright gold with ▶.
-  box(t, a, h, kids) {
+  // A double-bordered box; the focused one is bright gold with ▶. Right-click opens the Pokémon picker when `pickable` and the agent has a pane.
+  box(t, a, h, kids, pickable) {
     const edge = a.focused ? SELECTED : t.ansi8;
     return div()
       .id(`party-${a.address}`)
@@ -319,6 +320,11 @@ export default class Party {
       .hover((s) => s.bg(t.hover))
       .when(Boolean(a.title), (el) => el.tooltip(a.title))
       .on_click(() => focusAgent(a))
+      .when(Boolean(pickable && a.pane), (el) =>
+        el.on_mouse_down("right", () =>
+          openOverlay({ mod: "agent-office", kind: "popup", width: PICKER_W, height: PICKER_H, props: { role: "picker", pane: a.pane, address: a.address } }),
+        ),
+      )
       .child(
         h_flex()
           .size_full()
@@ -333,7 +339,7 @@ export default class Party {
       );
   }
 
-  slot(t, a, mood, meta, arena, tab, now) {
+  slot(t, a, mood, meta, arena, tab, now, pickable) {
     const color = moodColor(t, mood);
     const mark = markOf(t, mood);
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
@@ -378,10 +384,10 @@ export default class Party {
       .child(h_flex().min_w(0).gap(3).items_center().children([nameIcon(t, a), div().min_w(0).truncate().text_size(12).text_color(t.foreground).child(label)].filter(Boolean)))
       .child(div().truncate().text_size(10.5).text_color(t.dim).child([a.space_name !== label && a.space_name, machine].filter(Boolean).join(" · ")))
       .child(h_flex().gap(6).items_center().child(div().text_size(10.5).text_color(color).child(WORD[mood] ?? mood)).child(bar));
-    return this.box(t, a, SLOT_H, [room, info]);
+    return this.box(t, a, SLOT_H, [room, info], pickable);
   }
 
-  subRow(t, a, mood, meta, tab) {
+  subRow(t, a, mood, meta, tab, pickable) {
     return h_flex()
       .flex_none()
       .pl(16)
@@ -399,7 +405,7 @@ export default class Party {
                 .items_center()
                 .children([nameIcon(t, a), div().min_w(0).truncate().text_size(11.5).text_color(t.foreground).child(labelOf(a, tab))].filter(Boolean)),
               div().size(7).flex_none().rounded_full().bg(moodColor(t, mood)),
-            ]),
+            ], pickable),
           ),
       );
   }
