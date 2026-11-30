@@ -4,9 +4,15 @@ import { isOfficeAgent, cleanTitle } from "./logic.js";
 export function partyRows(agents, terminals) {
   const parentOf = new Map(terminals.filter((t) => t.state === "live" && t.parent).map((t) => [t.address, t.parent]));
   const listed = new Set(agents.map((a) => a.address));
+  // Top listed ancestor, or null when there is none or the chain loops back to the agent itself.
   const rootOf = (address) => {
     let top = null;
-    for (let cur = parentOf.get(address), n = 0; cur && n < 100; cur = parentOf.get(cur), n++) if (listed.has(cur)) top = cur;
+    const seen = new Set();
+    for (let cur = parentOf.get(address); cur && !seen.has(cur); cur = parentOf.get(cur)) {
+      if (cur === address) return null;
+      if (listed.has(cur)) top = cur;
+      seen.add(cur);
+    }
     return top;
   };
   const roots = [];
@@ -16,31 +22,31 @@ export function partyRows(agents, terminals) {
     if (top === null) roots.push(a);
     else kids.set(top, [...(kids.get(top) ?? []), a]);
   }
-  return roots.flatMap((a) => [a, ...(kids.get(a.address) ?? []).map((k) => ({ ...k, child: true }))]).map((a) => ({
-    address: a.address,
-    depth: a.child ? 1 : 0,
-    pokemon: isOfficeAgent(a),
-  }));
+  const row = (a, depth) => ({ address: a.address, depth, pokemon: isOfficeAgent(a) });
+  return roots.flatMap((a) => [row(a, 0), ...(kids.get(a.address) ?? []).map((k) => row(k, 1))]);
 }
 
 export const speakerOf = (agents) =>
-  agents.find((a) => a.focused === true)?.address ?? agents.reduce((m, a) => (m === null || a.seq > m.seq ? a : m), null)?.address ?? null;
+  agents.find((a) => a.focused === true)?.address ?? agents.reduce((m, a) => (m === null || (a.seq ?? -Infinity) > (m.seq ?? -Infinity) ? a : m), null)?.address ?? null;
 
 export function dialogueLine(agent, mood) {
   const title = cleanTitle(agent.title);
+  const tail = title ? ` — ${title}` : "";
   const text =
-    mood === "blocked" ? `확인이 필요해요! — ${title}`
-    : mood === "failed" ? `문제가 생겼어요 — ${title}`
-    : mood === "done" ? `다 했어요 — ${title}`
+    mood === "blocked" ? `확인이 필요해요!${tail}`
+    : mood === "failed" ? `문제가 생겼어요${tail}`
+    : mood === "done" ? `다 했어요${tail}`
     : mood === "sleep" ? "zZ…"
-    : title;
-  return `${agent.space_name}: ${text}`;
+    : title || "작업 중";
+  return `${agent.space_name ? `${agent.space_name}: ` : ""}${text}`;
 }
 
+// At most maxMs/minStepMs ticks; each tick reveals perStep characters.
 export function typePlan(text, maxMs = 1000, minStepMs = 30) {
-  const steps = [...text].length;
-  if (steps === 0) return { steps: 0, stepMs: 0 };
-  return { steps, stepMs: Math.max(1, Math.min(minStepMs, Math.floor(maxMs / steps))) };
+  const len = [...text].length;
+  const steps = Math.min(len, Math.floor(maxMs / minStepMs));
+  if (steps === 0) return { steps: 0, stepMs: 0, perStep: 0 };
+  return { steps, stepMs: Math.max(minStepMs, Math.floor(maxMs / steps)), perStep: Math.ceil(len / steps) };
 }
 
 export const isRail = (width) => width < 120;

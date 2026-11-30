@@ -40,16 +40,33 @@ test("dialogueLine: each mood", () => {
   assert.equal(dialogueLine(a, "working"), "jptour: DB 확인");
 });
 
-test("typePlan: within 1000ms", () => {
-  const { steps, stepMs } = typePlan("x".repeat(200));
-  assert.equal(steps, 200);
-  assert.ok(steps * stepMs <= 1000 && stepMs >= 1);
+test("typePlan: bounded for long text", () => {
+  for (const n of [200, 1000, 5000]) {
+    const { steps, stepMs, perStep } = typePlan("x".repeat(n));
+    assert.ok(steps * stepMs <= 1000 && stepMs >= 30 && steps * perStep >= n, `n=${n}`);
+  }
 });
-test("typePlan: short text keeps min step", () => assert.deepEqual(typePlan("abcd"), { steps: 4, stepMs: 30 }));
-test("typePlan: empty", () => assert.deepEqual(typePlan(""), { steps: 0, stepMs: 0 }));
+test("typePlan: short text, one char per step", () => assert.deepEqual(typePlan("abcd"), { steps: 4, stepMs: 250, perStep: 1 }));
+test("typePlan: empty", () => assert.deepEqual(typePlan(""), { steps: 0, stepMs: 0, perStep: 0 }));
 test("typePlan: Korean counts code points", () => {
   assert.equal(typePlan("확인이 필요해요").steps, 8);
   assert.equal(typePlan("😀😀").steps, 2);
+});
+
+test("dialogueLine: empty title and missing space name", () => {
+  const a = { space_name: "jptour", title: "  " };
+  assert.equal(dialogueLine(a, "working"), "jptour: 작업 중");
+  assert.equal(dialogueLine(a, "blocked"), "jptour: 확인이 필요해요!");
+  assert.equal(dialogueLine(a, "done"), "jptour: 다 했어요");
+  assert.equal(dialogueLine({ title: "DB" }, "working"), "DB");
+});
+test("speakerOf: agent without seq loses", () => {
+  assert.equal(speakerOf([ag("A"), ag("B", { seq: 1 })]), "B");
+  assert.equal(speakerOf([ag("A", { seq: 1 }), ag("B")]), "A");
+});
+test("partyRows: parent cycle gives depth 0", () => {
+  const rows = partyRows([ag("A"), ag("B"), ag("S")], [live("A", "B"), live("B", "A"), live("S", "S")]);
+  assert.deepEqual(rows.map((r) => [r.address, r.depth]), [["A", 0], ["B", 0], ["S", 0]]);
 });
 
 test("isRail: 119 true / 120 false", () => {
