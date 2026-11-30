@@ -132,7 +132,7 @@ export default class Dialogue {
     if (id === undefined) return frame.child(programIcon(t, who, 26));
     this.tracker.ensureSprite(id, Date.now(), cx);
     const meta = this.tracker.spriteOf(id);
-    return frame.child(meta ? face(meta, PORTRAIT - 6) : programIcon(t, who, 26));
+    return frame.child(meta ? face(meta, PORTRAIT - 6, Infinity, "waiting") : programIcon(t, who, 26));
   }
 
   render(cx) {
