@@ -31,6 +31,10 @@ export default class Picker {
     this.scroll = ScrollHandle.new();
   }
 
+  close() {
+    this.scroll.release();
+  }
+
   save(id) {
     const { pane, overlay } = props();
     if (checking()) return;
