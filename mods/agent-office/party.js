@@ -1,0 +1,364 @@
+// The Party block: every agent as a slot in the sidebar; Claude Code and Codex walk in a small room inside theirs.
+import { div, image, svg } from "gpui-kit";
+import { v_flex, h_flex } from "gpui-base";
+import { agents, terminals, spaces, run, theme, settings, layout, window, shared, setShared, setAgentOrder, checking } from "herdr";
+import {
+  find,
+  isOfficeAgent,
+  shouldRunFrames,
+  labelOf,
+  cellFloor,
+  clampToFloor,
+  randomTarget,
+  walkDuration,
+  positionAt,
+  facing,
+  sheetRow,
+  cropOffset,
+  scaleFor,
+} from "./logic.js";
+import { partyRows, isRail } from "./party-logic.js";
+import { Tracker } from "./tracker.js";
+
+const HEADER_H = 30;
+const SLOT_H = 64;
+const SUB_H = 30;
+const ROOM = { x: 0, y: 0, w: 76, h: 46 };
+const FACE = 22;
+const FRAME_MS = 400;
+const DATA_MS = 5000;
+const STOP_MS = 150;
+const SELECTED = "#ffe08a";
+const MOODS_KEY = "agent-office.moods";
+const EMPTY = "파티가 비어 있어요";
+const WORD = { working: "작업 중", blocked: "대기", failed: "실패", done: "완료", sleep: "휴면" };
+
+// Decoration only: the mood's color, not a measured value.
+const moodColor = (t, mood) =>
+  ({ working: t.ansi2, blocked: t.ansi3, failed: t.ansi1, done: t.ansi6 })[mood] ?? t.ansi8;
+
+// Same rule as the Office marks.
+const markOf = (t, a, mood) =>
+  mood === "blocked" ? ["!", t.blocked]
+  : mood === "failed" ? ["✗", t.blocked]
+  : mood === "done" && a.status === "done" ? ["✓", t.done]
+  : mood === "sleep" ? ["zZ", t.muted]
+  : null;
+
+const shown = () => window()?.visible === true && !find(layout(), "sidebar")?.hidden;
+
+// The same toggle as the agents mod's rail ».
+function toggleSidebar() {
+  const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+  const width = find(layout(), "sidebar")?.size?.px;
+  if (!narrow()) setShared("sidebar.width", width);
+  setShared("sidebar.collapsed", !narrow());
+  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
+}
+
+const focusAgent = (a) => (a.pane ? run("pane.focus", { pane: a.pane }) : run("agent.focus", { terminal: a.address }));
+
+// Biggest frame of the sprite at the room's scale (shrunk to fit the room), so the feet don't jump when sheets swap.
+function fit(meta) {
+  const s = scaleFor(meta.walk.fh);
+  const sheets = [meta.walk, meta.idle, meta.sleep];
+  const w = Math.max(...sheets.map((x) => x.fw * s));
+  const h = Math.max(...sheets.map((x) => x.fh * s));
+  const k = Math.min(1, (ROOM.h - 2) / h, ROOM.w / 2 / w);
+  return { scale: s * k, w: w * k, h: h * k };
+}
+
+export default class Party {
+  init(_props, cx) {
+    this.size = undefined;
+    this.chars = {};
+    this.tracker = new Tracker();
+    this.tick = 0;
+    this.frameTask = null;
+    this.orderKey = null;
+    this.moodsKey = JSON.stringify(shared(MOODS_KEY) ?? {});
+    if (!checking()) cx.timer.every(DATA_MS, (cx) => this.dataTick(cx));
+  }
+
+  resize(size, cx) {
+    const zoom = Number(settings().zoom) || 1;
+    const next = { width: size.width / zoom, height: size.height / zoom };
+    if (next.width === this.size?.width && next.height === this.size?.height) return;
+    this.size = next;
+    cx.notify();
+  }
+
+  rail() {
+    return this.size ? isRail(this.size.width) : false;
+  }
+
+  // Only characters drawn walking need frames; never notifies, so render may call it.
+  syncFrameTimer(cx) {
+    const moods = Object.keys(this.chars).map((k) => this.tracker.moods[k]);
+    const on = shouldRunFrames(moods, shown() && !this.rail());
+    if (on === Boolean(this.frameTask)) return on;
+    if (on) this.frameTask = cx.timer.every(FRAME_MS, (cx) => this.frame(cx));
+    else {
+      this.frameTask.cancel();
+      this.frameTask = null;
+    }
+    return on;
+  }
+
+  frame(cx) {
+    if (!this.syncFrameTimer(cx)) return;
+    this.tick++;
+    const now = Date.now();
+    for (const [address, ch] of Object.entries(this.chars)) {
+      if (this.tracker.moods[address] !== "working" || now < ch.restUntil) continue;
+      const to = randomTarget(ch.to, ch.floor, Math.random);
+      const dur = walkDuration(ch.to, to);
+      Object.assign(ch, { from: ch.to, to, start: now, dur, dir: facing(ch.to.x, to.x, ch.dir), restUntil: now + dur + 1000 + Math.random() * 2000, walking: true });
+    }
+    cx.notify();
+  }
+
+  // Time passing (idle → sleep), sprite retries, timer restart and one failure check; runs in the rail too.
+  dataTick(cx) {
+    if (!shown()) return;
+    const now = Date.now();
+    const list = agents();
+    for (const k of this.tracker.track(list, now)) delete this.chars[k];
+    const moodChanged = list.some((a) => this.tracker.moods[a.address] !== undefined && this.tracker.moods[a.address] !== this.tracker.moodNow(a, now));
+    const retry = this.tracker.retryDue(now);
+    this.syncFrameTimer(cx);
+    this.tracker.startFailCheck(list, now, cx);
+    if (moodChanged || retry) cx.notify();
+  }
+
+  render(cx) {
+    const t0 = theme();
+    const t = { ...t0, chip: /^#[0-9a-f]{8}$/i.test(t0.chrome) ? t0.chrome.slice(0, 7) : t0.chrome };
+    const now = Date.now();
+    const list = agents();
+    for (const k of this.tracker.track(list, now)) delete this.chars[k];
+    const byAddr = new Map(list.map((a) => [a.address, a]));
+    const rows = partyRows(list, terminals());
+
+    const order = rows.map((r) => r.address);
+    const orderKey = order.join("\n");
+    if (!checking() && orderKey !== this.orderKey) {
+      this.orderKey = orderKey;
+      setAgentOrder(order);
+    }
+
+    const moods = {};
+    for (const a of list) moods[a.address] = this.tracker.moods[a.address] = this.tracker.moodNow(a, now);
+    const moodsKey = JSON.stringify(moods);
+    if (!checking() && moodsKey !== this.moodsKey) {
+      this.moodsKey = moodsKey;
+      setShared(MOODS_KEY, moods);
+    }
+
+    const ids = this.tracker.assign(list.filter(isOfficeAgent));
+    const metaOf = (a) => {
+      if (!(a.address in ids)) return null;
+      this.tracker.ensureSprite(ids[a.address], now, cx);
+      return this.tracker.spriteOf(ids[a.address]);
+    };
+    const tabs = new Map(spaces().flatMap((s) => s.tabs).map((tab) => [tab.id, tab]));
+    const rail = this.rail();
+    const walkers = new Set();
+
+    const items = rows.map((r) => {
+      const a = byAddr.get(r.address);
+      const mood = moods[a.address];
+      const meta = r.pokemon ? metaOf(a) : null;
+      if (rail) return this.railRow(t, a, mood, meta);
+      if (r.depth === 1) return this.subRow(t, a, mood, meta, tabs.get(a.tab));
+      if (meta) walkers.add(a.address);
+      return this.slot(t, a, mood, meta, tabs.get(a.tab), now);
+    });
+    for (const k of Object.keys(this.chars)) if (!walkers.has(k)) delete this.chars[k];
+
+    const root = v_flex()
+      .id("party-root")
+      .size_full()
+      .min_h(0)
+      .bg(t.chrome)
+      .border_t(1)
+      .border_color(t.border)
+      .on_size_change((size, cx) => this.resize(size, cx))
+      .when(!rail, (el) =>
+        el.child(h_flex().px(16).h(HEADER_H).flex_none().items_center().child(div().text_size(11.5).font_medium().text_color(t.muted).child(`PARTY ${rows.length}`))),
+      )
+      .when(!rows.length && !rail, (el) =>
+        el.child(h_flex().px(12).pt(4).child(div().px(8).py(4).rounded(6).bg(t.chip).text_size(12).text_color(t.dim).child(EMPTY))),
+      )
+      .child(
+        v_flex()
+          .id("party-list")
+          .flex_1()
+          .min_h(0)
+          .px(rail ? 0 : 8)
+          .pb(6)
+          .gap(rail ? 2 : 6)
+          .overflow_y_scrollbar()
+          .children(items),
+      )
+      .when(rail, (el) =>
+        el.child(
+          h_flex()
+            .h(28)
+            .flex_none()
+            .items_center()
+            .justify_center()
+            .child(div().id("party-expand").text_size(13).text_color(t.dim).hover((s) => s.text_color(t.foreground)).on_click(toggleSidebar).child("»")),
+        ),
+      );
+    this.syncFrameTimer(cx);
+    return root;
+  }
+
+  // A double-bordered box; the focused one is bright gold with ▶.
+  box(t, a, h, kids) {
+    const edge = a.focused ? SELECTED : t.ansi8;
+    return div()
+      .id(`party-${a.address}`)
+      .h(h)
+      .flex_none()
+      .p(2)
+      .rounded(5)
+      .border(1)
+      .border_color(edge)
+      .bg(t.chip)
+      .cursor_pointer()
+      .hover((s) => s.bg(t.hover))
+      .when(Boolean(a.title), (el) => el.tooltip(a.title))
+      .on_click(() => focusAgent(a))
+      .child(
+        h_flex()
+          .size_full()
+          .pr(6)
+          .gap(6)
+          .rounded(3)
+          .border(1)
+          .border_color(edge)
+          .items_center()
+          .child(div().w(8).flex_none().text_size(10).text_color(SELECTED).child(a.focused ? "▶" : ""))
+          .children(kids),
+      );
+  }
+
+  slot(t, a, mood, meta, tab, now) {
+    const color = moodColor(t, mood);
+    const mark = markOf(t, a, mood);
+    const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
+    const label = labelOf(a, tab);
+    const room = div().relative().w(ROOM.w).h(ROOM.h).flex_none().rounded(3).overflow_hidden().bg(t.surface);
+    if (meta) room.child(this.walker(a, mood, meta, now));
+    else room.flex().items_center().justify_center().child(this.icon(t, a, 26));
+    if (mark)
+      room.child(
+        h_flex().absolute().top(1).right(1).px(2).h(12).items_center().rounded(2).bg(t.chip).text_size(9.5).font_bold().text_color(mark[1]).child(mark[0]),
+      );
+    const bar = h_flex()
+      .gap(2)
+      .flex_none()
+      .children(Array.from({ length: 6 }, (_, i) => div().w(7).h(5).rounded(1).bg(mood === "sleep" && i > 1 ? t.chrome : color)));
+    const info = v_flex()
+      .flex_1()
+      .min_w(0)
+      .gap(1)
+      .child(div().truncate().text_size(12).text_color(t.foreground).child(label))
+      .child(div().truncate().text_size(10.5).text_color(t.dim).child([a.space_name !== label && a.space_name, machine].filter(Boolean).join(" · ")))
+      .child(h_flex().gap(6).items_center().child(div().text_size(10.5).text_color(color).child(WORD[mood] ?? mood)).child(bar));
+    return this.box(t, a, SLOT_H, [room, info]);
+  }
+
+  subRow(t, a, mood, meta, tab) {
+    return h_flex()
+      .flex_none()
+      .pl(16)
+      .child(
+        div()
+          .flex_1()
+          .min_w(0)
+          .child(
+            this.box(t, a, SUB_H, [
+              meta ? this.face(meta, FACE - 4) : this.icon(t, a, 14),
+              div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.foreground).child(labelOf(a, tab)),
+              div().size(7).flex_none().rounded_full().bg(moodColor(t, mood)),
+            ]),
+          ),
+      );
+  }
+
+  railRow(t, a, mood, meta) {
+    return h_flex()
+      .id(`party-${a.address}`)
+      .h(28)
+      .mx(6)
+      .flex_none()
+      .gap(4)
+      .justify_center()
+      .items_center()
+      .rounded(6)
+      .when(a.focused, (el) => el.bg(t.selected))
+      .hover((s) => s.bg(t.hover))
+      .when(Boolean(a.title), (el) => el.tooltip(a.title))
+      .on_click(() => focusAgent(a))
+      .child(meta ? this.face(meta, FACE) : this.icon(t, a, 16))
+      .child(div().size(7).flex_none().rounded_full().bg(moodColor(t, mood)));
+  }
+
+  icon(t, a, size) {
+    const icon = a.program?.icon;
+    if (!icon) return div().size(size).flex_none().rounded_full().bg(t.dim);
+    return a.program.tint ? svg(icon).size(size).flex_none().text_color(t.foreground) : image(icon).w(size).h(size).flex_none();
+  }
+
+  // The idle sheet's first frame, fitted into a size×size square.
+  face(meta, size) {
+    const sheet = meta.idle;
+    const k = size / Math.max(sheet.fw, sheet.fh);
+    const off = cropOffset(sheet.fw, sheet.fh, 0, sheetRow(sheet.rows, "right"), k);
+    return h_flex()
+      .size(size)
+      .flex_none()
+      .items_center()
+      .justify_center()
+      .child(
+        div()
+          .relative()
+          .overflow_hidden()
+          .w(sheet.fw * k)
+          .h(sheet.fh * k)
+          .child(image(sheet.path).absolute().left(off.left).top(off.top).w(sheet.w * k).h(sheet.h * k)),
+      );
+  }
+
+  // The walking character inside its slot's room (Office's walk, one cell = the room).
+  walker(a, mood, meta, now) {
+    const { scale, w: bw, h: bh } = fit(meta);
+    const floor = cellFloor(ROOM, { l: bw / 2, r: bw / 2, u: bh, d: 0 });
+    const mid = { x: (floor.x0 + floor.x1) / 2, y: (floor.y0 + floor.y1) / 2 };
+    const ch = (this.chars[a.address] ??= { from: mid, to: mid, start: now, dur: 1, dir: "right", restUntil: now, walking: false });
+    ch.floor = floor;
+    if (mood !== "working" && ch.walking) {
+      const p = positionAt(ch, now);
+      Object.assign(ch, { from: p, to: p, start: now, dur: STOP_MS, walking: false });
+    }
+    ch.to = clampToFloor(ch.to, floor);
+    const sheet = mood === "sleep" ? meta.sleep : mood === "working" ? meta.walk : meta.idle;
+    const [w, h] = [sheet.fw * scale, sheet.fh * scale];
+    const col = mood === "working" ? this.tick % sheet.frames : 0;
+    const off = cropOffset(sheet.fw, sheet.fh, col, sheetRow(sheet.rows, mood === "sleep" ? "sleep" : ch.dir), scale);
+    return div()
+      .id(`walk-${a.address}`)
+      .absolute()
+      .left(Math.round(ch.to.x - w / 2))
+      .top(Math.round(ch.to.y - h))
+      .transition("left", { duration: ch.dur, easing: "linear" })
+      .transition("top", { duration: ch.dur, easing: "linear" })
+      .w(w)
+      .h(h)
+      .overflow_hidden()
+      .child(image(sheet.path).absolute().left(off.left).top(off.top).w(sheet.w * scale).h(sheet.h * scale));
+  }
+}

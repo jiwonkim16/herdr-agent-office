@@ -3,7 +3,7 @@
 export const SLEEP_AFTER_MS = 180000;
 
 // from mathieucroset/herdr-pokemon-agents (MIT)
-function find(node, id) {
+export function find(node, id) {
   if (node?.id === id) return node;
   for (const child of node?.children ?? []) {
     const found = find(child, id);
