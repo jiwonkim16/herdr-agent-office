@@ -87,7 +87,7 @@ herdr-app do layout.switch '{"name":"main"}'
 | 지울 것 | 내용 |
 |---|---|
 | `~/.config/herdr-app/layouts/agent-office.json` | 레이아웃 |
-| `~/.config/herdr-app/mods/agent-office/` | 모드 코드 |
+| `~/.config/herdr-app/mods/agent-office/` | 모드 코드·글꼴·배경 그림 |
 | `~/.config/herdr-app/shared.json`의 `agent-office` 항목 | 포켓몬 배정(지우지 않아도 동작에 영향 없음) |
 | `~/.config/herdr-app/data/agent-office/` | 내려받은 그림 캐시(`sprites/`)와 모드 저장소(`store.json`: 크기·타이머 기록) |
 
@@ -107,7 +107,7 @@ herdr-app do layout.switch '{"name":"main"}'
 
 ### 밤의 마을 테마
 
-레이아웃 파일 하나에 들어 있어 `themes/` 폴더는 필요 없습니다(색은 레이아웃 `colors`, 터미널 16색 포함). Herdr의 테마 선택기로 테마를 바꾸면 선택기 쪽이 우선합니다.
+레이아웃 파일(색: 레이아웃 `colors`, 터미널 16색 포함)과 mod 폴더(글꼴·배경 그림)에 들어 있어 `themes/` 폴더는 필요 없습니다. Herdr의 테마 선택기로 기반 테마를 바꿔도 이 레이아웃의 `colors`는 남아 두 테마가 섞인 화면이 될 수 있습니다(확인하지 않음, 미확인). 원래 모습으로 돌아가려면 `main` 레이아웃으로 바꾸세요.
 
 - 색: 남색 바탕(`#1f2742`·`#161c30`·`#141a2c`)에 금색 강조(`#f2c75c`). 시스템이 라이트 모드여도 레이아웃이 고정 다크 테마(`graphite` 기반)를 씁니다.
 - 글꼴: UI 글꼴은 DotGothic16(SIL OFL 1.1, `mods/agent-office/fonts/`에 라이선스와 함께 포함). 터미널 글꼴은 바꾸지 않습니다.
@@ -116,13 +116,14 @@ herdr-app do layout.switch '{"name":"main"}'
 
 ### 성능 비용
 
-
-작업 중인 캐릭터가 있고 창과 Office 블록이 실제로 보일 때만 걷기 프레임 타이머(400ms)가 돕니다. 이 타이머가 돌 때 Herdr CPU는 `main` 레이아웃보다 약 12%p 높았습니다(에이전트 작업 중 8% → 20%, 2026-11-27 측정, 사용자가 감수하기로 결정). 2026-11-30 밤의 마을 배경 추가 후 별이 비치도록 바꾼 뒤(에이전트 3명 작업 중) `main` 7.8%, `agent-office` 15.2%였습니다(+7.4%p, 앞선 측정 +11.6%p보다 낮음). 모든 에이전트가 쉬는 동안의 비용은 0에 가까울 것으로 예상하지만 **측정하지 못했습니다**(미확인).
+작업 중인 캐릭터가 있고 창과 Office 블록이 실제로 보일 때만 걷기 프레임 타이머(400ms)가 돕니다. 이 타이머가 돌 때 Herdr CPU는 `main` 레이아웃보다 약 12%p 높았습니다(에이전트 작업 중 8% → 20%, 2026-11-27 측정, 사용자가 감수하기로 결정). 2026-11-30 밤의 마을 배경 추가 후 별이 비치도록 바꾼 뒤(에이전트 3명 작업 중) `main` 7.8%, `agent-office` 15.2%였습니다(+7.4%p). 같은 날 다른 측정(에이전트 2명)은 5.8% → 21.4%(+15.6%p)였고 앞선 측정은 +11.6%p였습니다. 측정마다 편차가 큽니다. 모든 에이전트가 쉬는 동안의 비용은 0에 가까울 것으로 예상하지만 **측정하지 못했습니다**(미확인).
 
 ## 출처와 라이선스
 
-- 코드: MIT ([LICENSE](LICENSE)). 일부 함수는 `mathieucroset/herdr-pokemon-agents`(MIT)에서 옮겼고 해당 함수에 출처 주석이 있습니다.
+- 코드: MIT ([LICENSE](LICENSE)). 아래 글꼴(`mods/agent-office/fonts/`)에는 적용되지 않습니다. 일부 함수는 `mathieucroset/herdr-pokemon-agents`(MIT)에서 옮겼고 해당 함수에 출처 주석이 있습니다.
 - 그림: **PMD SpriteCollab**(`PMDCollab/SpriteCollab`)의 팬 제작물이며 CC BY-NC 4.0(비상업, 출처 표시) 조건입니다. 그림별 제작자는 그 저장소에서 확인합니다. 이 저장소에는 포켓몬 그림(PNG·GIF)을 넣지 않고, 모드가 실행될 때 내려받습니다. 이 방식은 그림 배포 위험을 줄일 뿐 없애지 못합니다. `preview.png`를 넣는다면 포켓몬 없는 화면만 넣습니다.
+- 글꼴: DotGothic16, SIL OFL 1.1. `Copyright 2020 The DotGothic16 Project Authors (https://github.com/fontworks-fonts/DotGothic16)` (`mods/agent-office/fonts/OFL.txt`). MIT 적용 대상이 아닙니다.
+- 별 배경 그림(`mods/agent-office/art/stars*.png`): 직접 제작, MIT.
 - Pokémon 이름·캐릭터는 Nintendo·Creatures Inc.·GAME FREAK inc.의 상표·저작물입니다. 이 모드는 비공식 팬 작품입니다.
 - **회사 업무에서 쓰는 것이 CC BY-NC 4.0의 비상업 조건에 맞는지는 판단하지 않았습니다. 팀에 공유하기 전에 저장소 소유자가 직접 판단해야 합니다.**
 
