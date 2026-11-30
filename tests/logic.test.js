@@ -9,7 +9,7 @@ test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: null }), false);
 });
 test("idle since", () => {
-  assert.equal(nextIdleSince(undefined, "idle", undefined, 1000), null);
+  assert.equal(nextIdleSince(undefined, "idle", undefined, 1000), 1000);
   assert.equal(nextIdleSince("working", "idle", undefined, 1000), 1000);
   assert.equal(nextIdleSince("done", "idle", undefined, 1000), 1000);
   assert.equal(nextIdleSince("idle", "idle", 500, 1000), 500);
@@ -21,9 +21,11 @@ test("mood priority", () => {
   assert.equal(moodOf({ status: "working", failed: true, idleSince: null, now }), "working");
   assert.equal(moodOf({ status: "blocked", failed: false, idleSince: null, now }), "blocked");
   assert.equal(moodOf({ status: "done", failed: false, idleSince: null, now }), "done");
-  assert.equal(moodOf({ status: "idle", failed: false, idleSince: now - 179_999, now }), "done");
-  assert.equal(moodOf({ status: "idle", failed: false, idleSince: now - 180_000, now }), "sleep");
-  assert.equal(moodOf({ status: "idle", failed: false, idleSince: null, now }), "sleep");
+  assert.equal(moodOf({ status: "idle", failed: true, idleSince: now - 60_000, now }), "failed");
+  assert.equal(moodOf({ status: "idle", failed: false, idleSince: now - 60_000, now }), "waiting");
+  assert.equal(moodOf({ status: "idle", failed: false, idleSince: now - 1_799_999, now }), "waiting");
+  assert.equal(moodOf({ status: "idle", failed: false, idleSince: now - 1_800_000, now }), "sleep");
+  assert.equal(moodOf({ status: "idle", failed: false, idleSince: null, now }), "waiting");
 });
 test("frame timer only when working and visible", () => {
   assert.equal(shouldRunFrames(["sleep", "working"], true), true);
@@ -289,6 +291,7 @@ test("next failure check", () => {
   // periodic: 20 s after the last check, and not while asleep
   assert.equal(nextFailCheck([A("t3", "done", 1)], new Map([["t3", { at: now - 19999, status: "done" }]]), {}, none, now), null);
   assert.equal(nextFailCheck([A("t9", "idle", 1)], new Map([["t9", { at: now - 60000, status: "idle" }]]), { t9: "sleep" }, none, now), null);
+  assert.equal(nextFailCheck([A("t9", "idle", 1)], new Map([["t9", { at: now - 60000, status: "idle" }]]), { t9: "waiting" }, none, now).address, "t9");
   // but a status change is checked even asleep
   assert.equal(nextFailCheck([A("t9", "idle", 1)], new Map([["t9", { at: now - 1000, status: "working" }]]), { t9: "sleep" }, none, now).address, "t9");
 });

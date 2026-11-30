@@ -294,7 +294,8 @@ export default class Office {
       mood === "blocked" ? ["!", t.blocked]
       : mood === "failed" ? ["✗", t.blocked]
       : mood === "done" && a.status === "done" ? ["✓", t.done]
-      : mood === "sleep" ? ["zZ", t.muted]
+      : mood === "waiting" ? ["…", t.ansi6]
+  : mood === "sleep" ? ["zZ", t.muted]
       : null;
 
     let body;

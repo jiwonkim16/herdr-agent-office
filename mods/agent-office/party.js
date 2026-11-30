@@ -40,13 +40,14 @@ const STOP_MS = 150;
 const SELECTED = "#ffe08a";
 const MOODS_KEY = "agent-office.moods";
 const EMPTY = "파티가 비어 있어요";
-const WORD = { working: "작업 중", blocked: "대기", failed: "실패", done: "완료", sleep: "휴면" };
+const WORD = { working: "작업 중", blocked: "확인 필요", waiting: "입력 대기", failed: "실패", done: "완료", sleep: "휴면" };
 
 // Same rule as the Office marks.
 const markOf = (t, a, mood) =>
   mood === "blocked" ? ["!", t.blocked]
   : mood === "failed" ? ["✗", t.blocked]
   : mood === "done" && a.status === "done" ? ["✓", t.done]
+  : mood === "waiting" ? ["…", t.ansi6]
   : mood === "sleep" ? ["zZ", t.muted]
   : null;
 

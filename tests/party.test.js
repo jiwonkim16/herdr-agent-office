@@ -38,6 +38,7 @@ test("dialogueLine: each mood", () => {
   assert.equal(dialogueLine(a, "failed"), "jptour: 문제가 생겼어요 — DB 확인");
   assert.equal(dialogueLine(a, "done"), "jptour: 다 했어요 — DB 확인");
   assert.equal(dialogueLine(a, "sleep"), "jptour: zZ…");
+  assert.equal(dialogueLine(a, "waiting"), "jptour: 다음 지시를 기다려요 — DB 확인");
   assert.equal(dialogueLine(a, "working"), "jptour: DB 확인");
 });
 
@@ -59,6 +60,7 @@ test("dialogueLine: empty title and missing space name", () => {
   assert.equal(dialogueLine(a, "working"), "jptour: 작업 중");
   assert.equal(dialogueLine(a, "blocked"), "jptour: 확인이 필요해요!");
   assert.equal(dialogueLine(a, "done"), "jptour: 다 했어요");
+  assert.equal(dialogueLine(a, "waiting"), "jptour: 다음 지시를 기다려요");
   assert.equal(dialogueLine({ title: "DB" }, "working"), "DB");
 });
 test("speakerOf: agent without seq loses", () => {
@@ -144,5 +146,5 @@ test("onPlatform: overlap, else the room bound nearest the platform", () => {
 
 test("moodColor: working purple, done green, the rest from the theme", () => {
   const t = { ansi1: "red", ansi2: "green", ansi3: "gold", ansi6: "cyan", ansi8: "grey" };
-  assert.deepEqual(["working", "done", "blocked", "failed", "sleep"].map((m) => moodColor(t, m)), ["#9d8cff", "green", "gold", "red", "grey"]);
+  assert.deepEqual(["working", "waiting", "done", "blocked", "failed", "sleep"].map((m) => moodColor(t, m)), ["#9d8cff", "cyan", "green", "gold", "red", "grey"]);
 });

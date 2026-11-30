@@ -1,6 +1,6 @@
 // Pure rules for the office: no herdr / gpui-kit imports, so `node --test` can run them.
 
-export const SLEEP_AFTER_MS = 180000;
+export const SLEEP_AFTER_MS = 1800000;
 
 // from mathieucroset/herdr-pokemon-agents (MIT)
 export function find(node, id) {
@@ -21,9 +21,9 @@ export function officeShown(layoutTree) {
 
 export const isOfficeAgent = (agent) => agent.app === "claude-code" || agent.app === "codex";
 
+// First seen idle counts from now, so it still falls asleep SLEEP_AFTER_MS later.
 export function nextIdleSince(prevStatus, status, prevSince, now) {
   if (status !== "idle") return undefined;
-  if (prevStatus === undefined) return null;
   return prevStatus === "idle" ? prevSince : now;
 }
 
@@ -32,7 +32,8 @@ export function moodOf({ status, failed, idleSince, now }) {
   if (status === "blocked") return "blocked";
   if (status === "working") return "working";
   if (status === "done") return "done";
-  return idleSince == null || now - idleSince >= SLEEP_AFTER_MS ? "sleep" : "done";
+  // idle = answered and seen: usually waiting for the next instruction.
+  return idleSince != null && now - idleSince >= SLEEP_AFTER_MS ? "sleep" : "waiting";
 }
 
 export const shouldRunFrames = (moods, visible) => visible === true && moods.includes("working");

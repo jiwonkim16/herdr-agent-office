@@ -37,6 +37,7 @@ export function dialogueParts(agent, mood) {
   const text =
     mood === "blocked" ? `확인이 필요해요!${tail}`
     : mood === "failed" ? `문제가 생겼어요${tail}`
+    : mood === "waiting" ? `다음 지시를 기다려요${tail}`
     : mood === "done" ? `다 했어요${tail}`
     : mood === "sleep" ? "zZ…"
     : title || "작업 중";
@@ -59,7 +60,7 @@ export function typePlan(text, maxMs = 1000, minStepMs = 30) {
 export const isRail = (width) => width < 120;
 
 // Decoration only, shared by the party and menu: the mood's color, not a measured value. Working is purple (green reads as done).
-export const moodColor = (t, mood) => ({ working: "#9d8cff", blocked: t.ansi3, failed: t.ansi1, done: t.ansi2 })[mood] ?? t.ansi8;
+export const moodColor = (t, mood) => ({ working: "#9d8cff", blocked: t.ansi3, failed: t.ansi1, waiting: t.ansi6, done: t.ansi2 })[mood] ?? t.ansi8;
 
 // Per space id: "blocked" when an agent there waits on you, else "working" when one works; absent otherwise.
 export function spaceMarks(agents) {
