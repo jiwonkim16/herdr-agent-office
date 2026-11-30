@@ -62,6 +62,33 @@ function toggleSidebar() {
 
 export const focusAgent = (a) => (a.pane ? run("pane.focus", { pane: a.pane }) : run("agent.focus", { terminal: a.address }));
 
+// The program's icon (non-Pokémon agents), or a plain dot when it has none.
+export function programIcon(t, a, size) {
+  const icon = a.program?.icon;
+  if (!icon) return div().size(size).flex_none().rounded_full().bg(t.dim);
+  return a.program.tint ? svg(icon).size(size).flex_none().text_color(t.foreground) : image(icon).w(size).h(size).flex_none();
+}
+
+// The idle sheet's first frame, fitted into a size×size square.
+export function face(meta, size) {
+  const sheet = meta.idle;
+  const k = size / Math.max(sheet.fw, sheet.fh);
+  const off = cropOffset(sheet.fw, sheet.fh, 0, sheetRow(sheet.rows, "right"), k);
+  return h_flex()
+    .size(size)
+    .flex_none()
+    .items_center()
+    .justify_center()
+    .child(
+      div()
+        .relative()
+        .overflow_hidden()
+        .w(sheet.fw * k)
+        .h(sheet.fh * k)
+        .child(image(sheet.path).absolute().left(off.left).top(off.top).w(sheet.w * k).h(sheet.h * k)),
+    );
+}
+
 // Biggest frame of the sprite at Office scale (shrunk only if taller or wider than the room allows), so the feet don't jump when sheets swap.
 function fit(meta) {
   const s = scaleFor(meta.walk.fh);
@@ -263,7 +290,7 @@ export default class Party {
       .overflow_hidden()
       .children(ROOM_BG.map((b) => div().absolute().left(b.x).top(b.y).w(b.w).h(b.h).bg(b.c)));
     if (meta) room.child(this.walker(a, mood, meta, now));
-    else room.flex().items_center().justify_center().child(this.icon(t, a, 26));
+    else room.flex().items_center().justify_center().child(programIcon(t, a, 26));
     if (mark)
       room.child(
         h_flex().absolute().top(1).right(1).px(2).h(12).items_center().rounded(2).bg(t.chip).text_size(9.5).font_bold().text_color(mark[1]).child(mark[0]),
@@ -292,7 +319,7 @@ export default class Party {
           .min_w(0)
           .child(
             this.box(t, a, SUB_H, [
-              meta ? this.face(meta, FACE - 4) : this.icon(t, a, 14),
+              meta ? face(meta, FACE - 4) : programIcon(t, a, 14),
               div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.foreground).child(labelOf(a, tab)),
               div().size(7).flex_none().rounded_full().bg(moodColor(t, mood)),
             ]),
@@ -314,34 +341,8 @@ export default class Party {
       .hover((s) => s.bg(t.hover))
       .when(Boolean(a.title), (el) => el.tooltip(a.title))
       .on_click(() => focusAgent(a))
-      .child(meta ? this.face(meta, FACE) : this.icon(t, a, 16))
+      .child(meta ? face(meta, FACE) : programIcon(t, a, 16))
       .child(div().size(7).flex_none().rounded_full().bg(moodColor(t, mood)));
-  }
-
-  icon(t, a, size) {
-    const icon = a.program?.icon;
-    if (!icon) return div().size(size).flex_none().rounded_full().bg(t.dim);
-    return a.program.tint ? svg(icon).size(size).flex_none().text_color(t.foreground) : image(icon).w(size).h(size).flex_none();
-  }
-
-  // The idle sheet's first frame, fitted into a size×size square.
-  face(meta, size) {
-    const sheet = meta.idle;
-    const k = size / Math.max(sheet.fw, sheet.fh);
-    const off = cropOffset(sheet.fw, sheet.fh, 0, sheetRow(sheet.rows, "right"), k);
-    return h_flex()
-      .size(size)
-      .flex_none()
-      .items_center()
-      .justify_center()
-      .child(
-        div()
-          .relative()
-          .overflow_hidden()
-          .w(sheet.fw * k)
-          .h(sheet.fh * k)
-          .child(image(sheet.path).absolute().left(off.left).top(off.top).w(sheet.w * k).h(sheet.h * k)),
-      );
   }
 
   // The walking character inside its slot's room (Office's walk, one cell = the room).

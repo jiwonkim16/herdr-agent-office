@@ -29,7 +29,8 @@ export function partyRows(agents, terminals) {
 export const speakerOf = (agents) =>
   agents.find((a) => a.focused === true)?.address ?? agents.reduce((m, a) => (m === null || (a.seq ?? -Infinity) > (m.seq ?? -Infinity) ? a : m), null)?.address ?? null;
 
-export function dialogueLine(agent, mood) {
+// The speaker (space name) and what they say, kept apart so the box can draw the name on its own line.
+export function dialogueParts(agent, mood) {
   const title = cleanTitle(agent.title);
   const tail = title ? ` — ${title}` : "";
   const text =
@@ -38,7 +39,12 @@ export function dialogueLine(agent, mood) {
     : mood === "done" ? `다 했어요${tail}`
     : mood === "sleep" ? "zZ…"
     : title || "작업 중";
-  return `${agent.space_name ? `${agent.space_name}: ` : ""}${text}`;
+  return { speaker: agent.space_name || "", text };
+}
+
+export function dialogueLine(agent, mood) {
+  const { speaker, text } = dialogueParts(agent, mood);
+  return speaker ? `${speaker}: ${text}` : text;
 }
 
 // At most maxMs/minStepMs ticks; each tick reveals perStep characters.
@@ -50,6 +56,16 @@ export function typePlan(text, maxMs = 1000, minStepMs = 30) {
 }
 
 export const isRail = (width) => width < 120;
+
+// Per space id: "blocked" when an agent there waits on you, else "working" when one works; absent otherwise.
+export function spaceMarks(agents) {
+  const marks = {};
+  for (const a of agents) {
+    if (a.status === "blocked") marks[a.space] = "blocked";
+    else if (a.status === "working" && !marks[a.space]) marks[a.space] = "working";
+  }
+  return marks;
+}
 
 export const menuRows = (spaces, currentId) => spaces.map((s) => ({ id: s.id, name: s.name, current: s.id === currentId }));
 

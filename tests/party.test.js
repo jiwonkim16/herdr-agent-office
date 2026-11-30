@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { partyRows, speakerOf, dialogueLine, typePlan, isRail, menuRows, clipLines } from "../mods/agent-office/party-logic.js";
+import { partyRows, speakerOf, dialogueLine, dialogueParts, typePlan, isRail, menuRows, spaceMarks, clipLines } from "../mods/agent-office/party-logic.js";
 
 const ag = (address, extra = {}) => ({ address, app: "claude-code", ...extra });
 const live = (address, parent) => ({ address, parent, state: "live" });
@@ -84,4 +84,25 @@ test("clipLines: short text kept, long text cut with …", () => {
   assert.equal(clipLines("abc", 100), "abc");
   const cut = clipLines("가".repeat(40), 100);
   assert.ok(cut.endsWith("…") && cut.length < 40);
+});
+
+test("dialogueParts: speaker apart from the line", () => {
+  const a = { space_name: "jptour", title: "⠋ DB 확인" };
+  assert.deepEqual(dialogueParts(a, "blocked"), { speaker: "jptour", text: "확인이 필요해요! — DB 확인" });
+  assert.deepEqual(dialogueParts(a, "sleep"), { speaker: "jptour", text: "zZ…" });
+  assert.deepEqual(dialogueParts({ title: "DB" }, "working"), { speaker: "", text: "DB" });
+});
+test("spaceMarks: blocked beats working, idle spaces absent", () => {
+  const list = [
+    { space: "1", status: "working" },
+    { space: "1", status: "blocked" },
+    { space: "2", status: "working" },
+    { space: "2", status: "done" },
+    { space: "3", status: "idle" },
+  ];
+  assert.deepEqual(spaceMarks(list), { 1: "blocked", 2: "working" });
+});
+test("clipLines: charPx follows the font size", () => {
+  assert.equal(clipLines("가나다라마", 56, 1, 14), "가나다…");
+  assert.equal(clipLines("가나다", 56, 1, 14), "가나다");
 });

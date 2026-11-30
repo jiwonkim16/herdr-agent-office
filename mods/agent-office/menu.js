@@ -1,11 +1,13 @@
 // The Menu block: spaces as a double-bordered RPG-style list (click = go, right-click = space menu, + = new space).
 import { div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, run, openOverlay, theme, shared } from "herdr";
-import { menuRows, isRail } from "./party-logic.js";
+import { spaces, agents, run, openOverlay, theme, shared } from "herdr";
+import { menuRows, spaceMarks, isRail } from "./party-logic.js";
 
-const HEADER_H = 22;
-const ROW_H = 18;
+// Layout menu px 150 = root p4 × 2 + box border/padding 3 × 2 + inner border 1 × 2 + HEADER_H + 5 × ROW_H.
+const HEADER_H = 24;
+const ROW_H = 22;
+const GOLD = "#e0b44c";
 const SELECTED = "#ffe08a";
 // The default spaces mod's palette for the color names in shared("space.colors").
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
@@ -24,6 +26,7 @@ export default class Menu {
     const rows = menuRows(sp, sp.find((s) => s.active)?.id);
     const rail = this.width !== undefined && isRail(this.width);
     const colors = shared("space.colors") ?? {};
+    const marks = spaceMarks(agents());
     const fill = (id) => {
       const c = colors[id] ?? "ansi6";
       return c.startsWith("#") ? c : MARK[c] ?? t[c];
@@ -55,11 +58,25 @@ export default class Menu {
         h_flex()
           .h(HEADER_H)
           .flex_none()
-          .px(8)
+          .pl(8)
+          .pr(2)
           .items_center()
           .justify_between()
-          .child(div().text_size(11.5).font_medium().text_color(t.muted).child("MENU"))
-          .child(div().id("menu-new").px(6).text_size(13).text_color(t.dim).cursor_pointer().hover((s) => s.text_color(t.foreground)).on_click(() => run("space.new")).child("+")),
+          .child(div().text_size(13).font_bold().text_color(GOLD).child("MENU"))
+          .child(
+            h_flex()
+              .id("menu-new")
+              .size(24)
+              .items_center()
+              .justify_center()
+              .rounded(3)
+              .text_size(16)
+              .text_color(t.muted)
+              .cursor_pointer()
+              .hover((s) => s.text_color(t.foreground).bg(t.hover))
+              .on_click(() => run("space.new"))
+              .child("+"),
+          ),
         v_flex()
           .id("menu-list")
           .flex_1()
@@ -83,7 +100,15 @@ export default class Menu {
                 .on_mouse_down("right", () => openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: r.id } } }))
                 .child(div().w(8).flex_none().text_size(10).text_color(SELECTED).child(r.current ? "▶" : ""))
                 .child(div().size(6).flex_none().rounded_full().bg(fill(r.id)))
-                .child(div().flex_1().min_w(0).truncate().text_size(12).text_color(r.current ? SELECTED : t.foreground).child(r.name)),
+                .child(div().flex_1().min_w(0).truncate().text_size(14).text_color(r.current ? SELECTED : t.foreground).child(r.name))
+                .child(
+                  h_flex()
+                    .w(10)
+                    .flex_none()
+                    .justify_center()
+                    .when(marks[r.id] === "blocked", (el) => el.text_size(13).font_bold().text_color(GOLD).child("!"))
+                    .when(marks[r.id] === "working", (el) => el.child(div().size(6).rounded_full().bg(t.ansi2))),
+                ),
             ),
           ),
       ]),
