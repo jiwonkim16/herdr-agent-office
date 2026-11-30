@@ -24,6 +24,8 @@ const PY = 3;
 const PORTRAIT = 44;
 const GAP = 10;
 const ARROW = 10;
+// The ▼ click area reaches this far left over the text column; the layout width stays ARROW.
+const ARROW_HIT = 24;
 const BODY_PX = 14;
 const INFO_PX = 12;
 // Text column width = block width minus everything beside it.
@@ -46,6 +48,8 @@ export default class Dialogue {
     this.speaker = null;
     this.since = null;
     this.page = 1;
+    this.mood = null;
+    this.closed = false;
   }
 
   stop() {
@@ -85,6 +89,7 @@ export default class Dialogue {
   }
 
   close() {
+    this.closed = true;
     this.stop();
     this.readTask?.cancel();
     this.readTask = null;
@@ -93,6 +98,7 @@ export default class Dialogue {
   // One read at a time; a result for someone who is no longer the speaker is dropped.
   // A change asked for meanwhile reads once more afterwards.
   read(address, cx) {
+    if (this.closed) return;
     if (this.inflight) {
       this.again = address;
       return;
@@ -101,7 +107,9 @@ export default class Dialogue {
     cx.spawn(async (cx) => {
       const tail = await transcriptTail(address, this.paths);
       this.inflight = false;
-      if (this.speaker === address) this.facts = { address, facts: tail === null ? null : transcriptFacts(tail) };
+      if (this.closed) return;
+      // A failed read keeps what the same speaker showed before.
+      if (this.speaker === address && (tail !== null || this.facts?.address !== address)) this.facts = { address, facts: tail === null ? null : transcriptFacts(tail) };
       const again = this.again;
       this.again = null;
       if (again && again === this.speaker) this.read(again, cx);
@@ -116,6 +124,8 @@ export default class Dialogue {
     this.readTask?.cancel();
     this.readTask = on
       ? cx.timer.every(READ_MS, (cx) => {
+          // Timers keep running while the window is hidden, and render may not run to stop this one.
+          if (window()?.visible !== true || (this.mood !== "working" && this.mood !== "blocked")) return this.poll(false, cx);
           const who = agents().find((a) => a.address === this.speaker);
           if (who?.app === "claude-code") this.read(who.address, cx);
           cx.notify();
@@ -159,6 +169,7 @@ export default class Dialogue {
       const branch = panes().find((p) => p.pane === who.pane)?.branch ?? null;
       info = dialogueInfo(who, mood, facts, { private: shared(PRIVATE_KEY) === true, now, since: this.since, branch });
     } else this.speaker = null;
+    this.mood = mood;
     if (!checking()) this.poll(window()?.visible === true && (mood === "working" || mood === "blocked"), cx);
     const { speaker } = info;
     const text = this.page === 2 ? info.page2 : info.line1;
@@ -213,10 +224,12 @@ export default class Dialogue {
               .child(
                 v_flex()
                   .id("dialogue-page")
-                  .w(ARROW)
+                  .w(ARROW_HIT)
+                  .ml(ARROW - ARROW_HIT)
                   .h_full()
                   .flex_none()
                   .justify_end()
+                  .items_end()
                   .when(Boolean(who), (el) =>
                     el.on_click((_, cx) => {
                       cx.stop_propagation();

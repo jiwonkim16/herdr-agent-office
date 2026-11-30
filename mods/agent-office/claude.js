@@ -31,12 +31,13 @@ export async function transcriptTail(address, paths, lines = 120) {
   try {
     const found = await transcriptPath(address, paths);
     if (!found) return null;
-    const tail = await exec("tail", ["-n", String(lines), found.path], { timeout: 10000 });
+    // Byte cap first (BSD tail takes -c or -n, not both); a cut first line is skipped by the parser.
+    const tail = await exec("tail", ["-c", "262144", found.path], { timeout: 10000 });
     if (tail.code !== 0) {
       paths.delete(found.sessionId); // file moved or deleted: look it up again next time
       return null;
     }
-    return tail.stdout;
+    return tail.stdout.split("\n").slice(-(lines + 1)).join("\n");
   } catch {
     return null;
   }

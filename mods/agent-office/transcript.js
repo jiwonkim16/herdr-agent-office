@@ -35,12 +35,14 @@ const firstSentence = (s) => cut((s.trim().match(/^[^\n]*?[.?!](?=\s|$)|^[^\n]*/
 
 const textsOf = (c) => (typeof c === "string" ? [c] : Array.isArray(c) ? c.filter((p) => p?.type === "text" && typeof p.text === "string").map((p) => p.text) : []);
 
+const SKIP_TAGS = /^<(command-|system-reminder|local-command-)/;
+
 // A person's message: not meta, no tool result, not a tag (command output, reminders) or an interrupt note.
 function promptOf(rec) {
   const c = rec.message?.content;
   if (rec.isMeta || (Array.isArray(c) && c.some((p) => p?.type === "tool_result"))) return null;
   const text = textsOf(c).join("\n").trim();
-  if (!text || text.startsWith("<") || text.startsWith("[Request interrupted")) return null;
+  if (!text || SKIP_TAGS.test(text) || text.startsWith("[Request interrupted")) return null;
   return firstLine(text);
 }
 
@@ -72,11 +74,12 @@ export function transcriptFacts(tailText) {
       else if (rec.message?.stop_reason === "refusal") facts.error = "응답이 거절됐어요";
     }
     const u = rec.message?.usage;
-    const sum = u ? (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0) : 0;
+    const n = (v) => (Number.isFinite(v) ? v : 0);
+    const sum = u ? n(u.input_tokens) + n(u.cache_read_input_tokens) + n(u.cache_creation_input_tokens) : 0;
     if (facts.tokens === null && sum > 0) facts.tokens = sum;
     for (const p of Array.isArray(c) ? [...c].reverse() : []) {
       if (p?.type === "text" && typeof p.text === "string" && p.text.trim()) {
-        if (facts.lastText === null) facts.lastText = firstSentence(p.text) || null;
+        if (facts.lastText === null) facts.lastText = firstSentence(p.text.trim().replace(/^[#*`>\-\s]+/, "")) || null;
         sawText = true;
       }
       if (p?.type !== "tool_use" || typeof p.name !== "string") continue;

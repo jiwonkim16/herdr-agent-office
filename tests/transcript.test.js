@@ -143,3 +143,17 @@ test("dialogueInfo: private = fixed line 1, no context, empty page 2; todo count
   const info = dialogueInfo(agent, "blocked", f, { private: true, now: 120000, since: 0, branch: "dev" });
   assert.deepEqual(info, { speaker: "web", line1: "확인이 필요해요! — 로그인 고치기", line2: "2분째 · 할 일 1/1 · dev", page2: "" });
 });
+
+test("a request that starts with < counts unless it is a known tag", () => {
+  assert.equal(transcriptFacts(tail(ask("<div>를 고쳐줘"), ask("<command-name>/clear</command-name>"), ask("<system-reminder>x</system-reminder>"))).lastPrompt, "<div>를 고쳐줘");
+});
+
+test("lastText loses leading markdown marks", () => {
+  assert.equal(transcriptFacts(say("## 제목입니다. 다음")).lastText, "제목입니다.");
+  assert.equal(transcriptFacts(say("- **굵게** 쓴 답")).lastText, "굵게** 쓴 답");
+});
+
+test("tokens: non-numeric usage values count as zero", () => {
+  const u = J({ type: "assistant", message: { content: [], usage: { input_tokens: "5", cache_read_input_tokens: 3000 } } });
+  assert.equal(transcriptFacts(u).tokens, 3000);
+});

@@ -121,7 +121,7 @@ herdr-app do layout.switch '{"name":"main"}'
 - 읽는 때: 화자나 상태가 바뀔 때, 그리고 창이 보이고 화자가 작업 중·확인 필요일 때 20초마다(경과 시간도 이때 갱신). 화자 한 명만 읽고, 동시에 두 번 읽지 않습니다.
 - Codex·기타 에이전트, 기록을 못 읽은 경우: 1줄은 원래 문구(`다 했어요 — <제목>` 등), 2줄은 경과·브랜치만.
 - 숨김 모드: 명령 팔레트 `대사 창: 대화 내용 숨기기` / `대사 창: 대화 내용 보이기`(공유 키 `agent-office.dialogue.private`, `herdr-app do agent-office.dialogue-hide` / `agent-office.dialogue-show`로도 가능). 숨기면 1줄은 원래 문구, 2줄은 경과·할 일 수·브랜치만, 2쪽은 비웁니다. 팔레트 항목은 이 mod가 보이는 레이아웃에서만 동작합니다.
-- 개인정보: 대화 원문은 메모리에서 화면에만 쓰고 파일·공유 상태에 저장하지 않습니다(공유 상태에는 숨김 설정만). 다만 화면에 명령·파일 이름·요청 문장이 그대로 보이므로 화면 공유·녹화 전에는 숨김 모드를 켜세요.
+- 개인정보: 대화 원문은 메모리에서 화면에만 쓰고 파일·공유 상태에 저장하지 않습니다(공유 상태에는 숨김 설정만). 다만 화면에 명령·파일 이름·요청 문장이 그대로 보이므로 화면 공유·녹화 전에는 숨김 모드를 켜세요. 숨김 모드에서도 터미널 제목은 그대로 보입니다.
 
 ### 줄어드는 기능
 
@@ -164,7 +164,7 @@ herdr-app do layout.switch '{"name":"main"}'
 |---|---|
 | 네트워크 | `raw.githubusercontent.com`에서 두 곳만 접속합니다. ① PMD SpriteCollab(`PMDCollab/SpriteCollab`)의 포켓몬 그림(`AnimData.xml`, `Walk/Idle/Sleep-Anim.png`), ② Agent Party 레이아웃에서 PokeRogue 그림 저장소(`pagefaultgames/pokerogue-assets`, 고정 커밋)의 배틀 장소 그림(`images/arenas/<장소>_bg.png`·`<장소>_b.png`, 장소당 2장). 둘 다 처음 필요할 때 내려받아 캐시합니다 |
 | 실행하는 프로그램 | `curl`(그림 다운로드), `sips`(그림 크기 측정, macOS 기본), `find`·`tail`(Claude 대화 기록 찾기·끝부분 읽기), `hc`(herdr-core, Claude 프로세스 번호 조회) |
-| 앱 폴더 밖 읽기 | `~/.claude/sessions/<pid>.json`(세션 ID), `~/.claude/projects/` 아래 `<세션ID>.jsonl`의 끝 40줄. 실패 판단에 필요한 필드(오류 표시 여부, 중단 표시, 거절 사유)만 보며 대화 내용은 화면에 쓰거나 외부로 보내지 않습니다 |
+| 앱 폴더 밖 읽기 | `~/.claude/sessions/<pid>.json`(세션 ID), `~/.claude/projects/` 아래 `<세션ID>.jsonl`의 끝부분(최대 256KB). 실패 확인은 40줄에서 필요한 필드(오류 표시 여부, 중단 표시, 거절 사유)만 봅니다. 대사 창은 별도로 120줄을 읽어 화면에만 쓰고 외부로 보내지 않습니다(대사 창 정보 절 참조) |
 | 앱 폴더 안 쓰기 | `~/.config/herdr-app/data/agent-office/`(그림 캐시 `sprites/`·`arenas/`), Herdr 모드 저장소(`store.json`) |
 
 - Claude 실패 확인은 에이전트가 작업 중이 아닐 때만, 에이전트당 20초 이상 간격으로 한 번에 하나씩 합니다.
