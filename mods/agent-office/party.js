@@ -62,6 +62,14 @@ export function programIcon(t, a, size) {
   return a.program.tint ? svg(icon).size(size).flex_none().text_color(t.foreground) : image(icon).w(size).h(size).flex_none();
 }
 
+// The small icon before a name (same pick as the Office tag), or null when the program has none.
+const ICON = 12;
+function nameIcon(t, a) {
+  const icon = a.program?.icon;
+  if (!icon) return null;
+  return a.program.tint ? svg(icon).size(ICON).flex_none().text_color(t.foreground) : image(icon).w(ICON).h(ICON).flex_none();
+}
+
 // The idle sheet's first frame, fitted into a size×size square.
 export function face(meta, size) {
   const sheet = meta.idle;
@@ -346,7 +354,7 @@ export default class Party {
       .flex_1()
       .min_w(0)
       .gap(1)
-      .child(div().truncate().text_size(12).text_color(t.foreground).child(label))
+      .child(h_flex().min_w(0).gap(3).items_center().children([nameIcon(t, a), div().min_w(0).truncate().text_size(12).text_color(t.foreground).child(label)].filter(Boolean)))
       .child(div().truncate().text_size(10.5).text_color(t.dim).child([a.space_name !== label && a.space_name, machine].filter(Boolean).join(" · ")))
       .child(h_flex().gap(6).items_center().child(div().text_size(10.5).text_color(color).child(WORD[mood] ?? mood)).child(bar));
     return this.box(t, a, SLOT_H, [room, info]);
@@ -363,7 +371,12 @@ export default class Party {
           .child(
             this.box(t, a, SUB_H, [
               meta ? face(meta, FACE - 4) : programIcon(t, a, 14),
-              div().flex_1().min_w(0).truncate().text_size(11.5).text_color(t.foreground).child(labelOf(a, tab)),
+              h_flex()
+                .flex_1()
+                .min_w(0)
+                .gap(3)
+                .items_center()
+                .children([nameIcon(t, a), div().min_w(0).truncate().text_size(11.5).text_color(t.foreground).child(labelOf(a, tab))].filter(Boolean)),
               div().size(7).flex_none().rounded_full().bg(moodColor(t, mood)),
             ]),
           ),
