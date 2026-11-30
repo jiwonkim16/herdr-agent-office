@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, planCells, assignCells, labelFor, bubbleFits, reach, cellFloor, bubbleBox, TAG_H, BUBBLE_H, MARK, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows } from "../mods/agent-office/logic.js";
+import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, planCells, assignCells, labelFor, bubbleFits, reach, cellFloor, bubbleBox, TAG_H, BUBBLE_H, MARK, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows, downloadsToStart, holdSprite } from "../mods/agent-office/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);
@@ -339,4 +339,21 @@ test("visibleRows: the rows on screen plus one each side, clamped", () => {
   assert.deepEqual(visibleRows(0, 220, 44, 26), [0, 5]);
   assert.deepEqual(visibleRows(440, 220, 44, 26), [9, 15]);
   assert.deepEqual(visibleRows(26 * 44 - 220, 220, 44, 26), [20, 25]);
+});
+test("downloadsToStart: only rows on screen now, top first, up to the cap", () => {
+  const all = () => true;
+  // Rows 10..14 on screen (ids 61..90), 2 of 4 already running: 2 start, none from rows scrolled past.
+  assert.deepEqual(downloadsToStart(10, 14, 6, 151, 2, 4, all), [61, 62]);
+  assert.deepEqual(downloadsToStart(10, 14, 6, 151, 4, 4, all), []);
+  // Loaded or failed-recently ids are skipped; the last row stops at 151.
+  assert.deepEqual(downloadsToStart(24, 25, 6, 151, 0, 4, (n) => n !== 145), [146, 147, 148, 149]);
+  assert.deepEqual(downloadsToStart(24, 25, 6, 151, 0, 9, all), [145, 146, 147, 148, 149, 150, 151]);
+});
+test("holdSprite: keeps the last shown sprite while a new number loads", () => {
+  const held = {};
+  assert.equal(holdSprite(held, "t1", null), null); // never had one: the icon shows
+  assert.equal(holdSprite(held, "t1", "A"), "A");
+  assert.equal(holdSprite(held, "t1", null), "A"); // rerolled, B still loading
+  assert.equal(holdSprite(held, "t1", "B"), "B");
+  assert.equal(holdSprite(held, "t2", null), null);
 });

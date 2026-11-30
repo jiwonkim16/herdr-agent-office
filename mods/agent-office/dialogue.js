@@ -140,8 +140,7 @@ export default class Dialogue {
     const ids = this.tracker.assign(agents().filter(isOfficeAgent));
     const id = ids[who.address];
     if (id === undefined) return frame.child(programIcon(t, who, 26));
-    this.tracker.ensureSprite(id, Date.now(), cx);
-    const meta = this.tracker.spriteOf(id);
+    const meta = this.tracker.metaOf(who.address, id, Date.now(), cx);
     return frame.child(meta ? face(meta, PORTRAIT - 6, Infinity, "waiting") : programIcon(t, who, 26));
   }
 

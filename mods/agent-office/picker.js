@@ -2,26 +2,19 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { agents, props, theme, shared, setShared, closeOverlay, checking } from "herdr";
-import { isOfficeAgent, assignPokemon, pickPokemon, rerollPokemon, visibleRows, DEX_COUNT } from "./logic.js";
+import { isOfficeAgent, assignPokemon, pickPokemon, rerollPokemon, visibleRows, downloadsToStart, DEX_COUNT } from "./logic.js";
+import { PICK } from "./party-logic.js";
 import { Tracker } from "./tracker.js";
 import { face } from "./party.js";
 
-const COLS = 6;
+const { cols: COLS, cell: CELL, gap: GAP, pad: PAD, bar: BAR, head: HEAD_H, visible: VISIBLE } = PICK;
 const ROWS = Math.ceil(DEX_COUNT / COLS);
-const CELL = 40;
-const GAP = 4;
-const PAD = 8;
-const BAR = 10;
-const HEAD_H = 34;
-const VISIBLE = 5;
 const ROW_H = CELL + GAP;
+// Sprite downloads running at once from the picker; a finished one redraws, which starts the next from the rows on screen then.
+const CAP = 4;
 const SELECTED = "#ffe08a";
 const DIM = 0.4;
 const REROLL = "무작위로 다시 뽑기";
-
-// Popup size: six cells without sideways scrolling, about five rows tall.
-export const PICKER_W = PAD * 2 + COLS * CELL + (COLS - 1) * GAP + BAR;
-export const PICKER_H = HEAD_H + VISIBLE * ROW_H;
 
 const dex = (n) => `#${String(n).padStart(3, "0")}`;
 
@@ -60,11 +53,11 @@ export default class Picker {
     // Offset from the last layout; a wheel redraw may be a step behind, the margin row absorbs it.
     const view = this.scroll.viewport_size().height || VISIBLE * ROW_H;
     const [first, last] = visibleRows(this.scroll.offset().y, view, ROW_H, ROWS);
+    for (const n of downloadsToStart(first, last, COLS, DEX_COUNT, this.tracker.loading(), CAP, (n) => this.tracker.canLoad(n, now)))
+      this.tracker.ensureSprite(n, now, cx);
 
     const cell = (n, row) => {
-      const shownRow = row >= first && row <= last;
-      if (shownRow) this.tracker.ensureSprite(n, now, cx);
-      const meta = shownRow ? this.tracker.spriteOf(n) : null;
+      const meta = row >= first && row <= last ? this.tracker.spriteOf(n) : null;
       return h_flex()
         .id(`pick-${n}`)
         .size(CELL)
@@ -74,7 +67,7 @@ export default class Picker {
         .rounded(3)
         .border(1)
         .border_color(n === current ? SELECTED : t.ansi8)
-        .when(used.has(n), (el) => el.opacity(DIM))
+        .when(used.has(n) && n !== current, (el) => el.opacity(DIM))
         .cursor_pointer()
         .hover((s) => s.bg(t.hover))
         .tooltip(dex(n))

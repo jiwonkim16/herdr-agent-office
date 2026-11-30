@@ -18,11 +18,10 @@ import {
   faceLayout,
   scaleFor,
 } from "./logic.js";
-import { partyRows, isRail, arenaFor, arenaRoom, onPlatform, moodColor, markOf } from "./party-logic.js";
+import { partyRows, isRail, arenaFor, arenaRoom, onPlatform, moodColor, markOf, PICKER_W, PICKER_H } from "./party-logic.js";
 import { Tracker } from "./tracker.js";
 import { slotRoomRects } from "./room.js";
 import { loadArena } from "./sprites.js";
-import { PICKER_W, PICKER_H } from "./picker.js";
 
 const HEADER_H = 30;
 const SLOT_H = 88;
@@ -242,8 +241,7 @@ export default class Party {
     const ids = this.tracker.assign(list.filter(isOfficeAgent));
     const metaOf = (a) => {
       if (!(a.address in ids)) return null;
-      this.tracker.ensureSprite(ids[a.address], now, cx);
-      return this.tracker.spriteOf(ids[a.address]);
+      return this.tracker.metaOf(a.address, ids[a.address], now, cx);
     };
     const tabs = new Map(spaces().flatMap((s) => s.tabs).map((tab) => [tab.id, tab]));
     const rail = this.rail();

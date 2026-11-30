@@ -1,6 +1,11 @@
 import { isOfficeAgent, cleanTitle, hashString, moodOf } from "./logic.js";
 import { FIRST_TYPE } from "./types.js";
 
+// The picker popup's geometry (picker.js draws it, party.js opens it at this size): six cells without sideways scrolling, five rows tall.
+export const PICK = { cols: 6, cell: 40, gap: 4, pad: 8, bar: 10, head: 34, visible: 5 };
+export const PICKER_W = PICK.pad * 2 + PICK.cols * PICK.cell + (PICK.cols - 1) * PICK.gap + PICK.bar;
+export const PICKER_H = PICK.head + PICK.visible * (PICK.cell + PICK.gap);
+
 // Rows in agents() order; live children (and deeper) sit right under their top ancestor at depth 1.
 export function partyRows(agents, terminals) {
   const parentOf = new Map(terminals.filter((t) => t.state === "live" && t.parent).map((t) => [t.address, t.parent]));

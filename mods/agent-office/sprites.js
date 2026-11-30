@@ -14,7 +14,18 @@ async function runCmd(command, args, timeout) {
   return r.stdout;
 }
 
-const download = (url, file) => runCmd("curl", ["-sSfL", "--retry", "2", "--connect-timeout", "10", "-o", file, url], 60000);
+// Into a temporary file first, then renamed into place (same folder, so atomic): two copies (party, picker) fetching
+// the same number never leave a half-written file under the real name.
+async function download(url, file) {
+  const part = `${file}.${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}.part`;
+  try {
+    await runCmd("curl", ["-sSfL", "--retry", "2", "--connect-timeout", "10", "-o", part, url], 60000);
+    await runCmd("mv", ["-f", part, file], 10000);
+  } catch (e) {
+    await fs.unlink(part).catch(() => {});
+    throw e;
+  }
+}
 
 // Bounds of the visible body in the idle frame the faces use (right-facing, first column), measured once; null if unreadable.
 async function measureFace(meta) {

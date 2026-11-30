@@ -193,8 +193,7 @@ export default class Office {
     if (!this.size) return room;
 
     const metas = list.map((a) => {
-      this.tracker.ensureSprite(ids[a.address], now, cx);
-      return this.tracker.spriteOf(ids[a.address]);
+      return this.tracker.metaOf(a.address, ids[a.address], now, cx);
     });
     // One cell per character, each holding its bubble, sprite, mark and tag.
     const area = { x: PAD, y: PAD, w: roomW - 2 * PAD, h: roomH - 2 * PAD };

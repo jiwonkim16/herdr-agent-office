@@ -214,6 +214,20 @@ export function visibleRows(offsetY, viewH, rowH, rows, margin = 1) {
   return [first, last];
 }
 
+// New picker downloads: ids in rows first..last (the rows on screen now), top first, so that at most `cap` run at once.
+// Rows scrolled past are never passed in, so a fast scroll starts nothing behind it.
+export function downloadsToStart(first, last, cols, total, busy, cap, canStart) {
+  const out = [];
+  for (let n = first * cols + 1; n <= Math.min(total, (last + 1) * cols) && out.length < cap - busy; n++) if (canStart(n)) out.push(n);
+  return out;
+}
+
+// The sprite to draw for an agent: the ready one, else the last one drawn for it (a new number still loading), else null.
+export function holdSprite(held, address, ready) {
+  if (ready) held[address] = ready;
+  return held[address] ?? null;
+}
+
 export const clampToFloor = (p, f) => ({
   x: Math.min(f.x1, Math.max(f.x0, p.x)),
   y: Math.min(f.y1, Math.max(f.y0, p.y)),

@@ -1,6 +1,6 @@
 // Per-agent state shared by every role: sprite assignment and loading, mood, rest start, failure checks.
 import { agents, shared, setShared, checking } from "herdr";
-import { assignPokemon, prunePicks, nextIdleSince, moodOf, nextFailCheck, keepFailure } from "./logic.js";
+import { assignPokemon, prunePicks, nextIdleSince, moodOf, nextFailCheck, keepFailure, holdSprite } from "./logic.js";
 import { loadSprite } from "./sprites.js";
 import { checkClaudeFailed } from "./claude.js";
 
@@ -12,6 +12,7 @@ const ready = (s) => (s?.version === 1 ? s : null);
 export class Tracker {
   constructor() {
     this.sprites = {};
+    this.held = {};
     this.idle = {};
     this.moods = {};
     this.paths = new Map();
@@ -30,6 +31,7 @@ export class Tracker {
       if (live.has(k)) continue;
       delete this.idle[k];
       delete this.moods[k];
+      delete this.held[k];
       this.failed.delete(k);
       this.lastFailCheck.delete(k);
       left.push(k);
@@ -72,9 +74,25 @@ export class Tracker {
     return Object.values(this.sprites).some((s) => s?.error && now - s.at >= SPRITE_RETRY_MS);
   }
 
-  ensureSprite(id, now, cx) {
+  // What an agent shows for sprite id: it starts loading if needed; until it is ready the agent keeps the sprite it showed last
+  // (a new pick or reroll), and only an agent that never had one gets null (its program icon).
+  metaOf(address, id, now, cx) {
+    this.ensureSprite(id, now, cx);
+    return holdSprite(this.held, address, this.spriteOf(id));
+  }
+
+  canLoad(id, now) {
     const s = this.sprites[id];
-    if (checking() || s === "loading" || ready(s) || (s?.error && now - s.at < SPRITE_RETRY_MS)) return;
+    return !checking() && s !== "loading" && !ready(s) && !(s?.error && now - s.at < SPRITE_RETRY_MS);
+  }
+
+  loading() {
+    return Object.values(this.sprites).filter((s) => s === "loading").length;
+  }
+
+  ensureSprite(id, now, cx) {
+    if (!this.canLoad(id, now)) return;
+    const s = this.sprites[id];
     this.sprites[id] = "loading";
     cx.spawn(async (cx) => {
       try {
