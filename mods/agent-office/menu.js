@@ -2,7 +2,7 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, agents, run, openOverlay, theme, shared, settings } from "herdr";
-import { menuRows, spaceMarks, isRail } from "./party-logic.js";
+import { menuRows, spaceMarks, isRail, moodColor } from "./party-logic.js";
 
 // Layout menu px 150 = root p4 × 2 + box border/padding 3 × 2 + inner border 1 × 2 + HEADER_H + 5 × ROW_H.
 const HEADER_H = 24;
@@ -108,7 +108,7 @@ export default class Menu {
                     .flex_none()
                     .justify_center()
                     .when(marks[r.id] === "blocked", (el) => el.text_size(13).font_bold().text_color(GOLD).child("!"))
-                    .when(marks[r.id] === "working", (el) => el.child(div().size(6).rounded_full().bg(t.ansi2))),
+                    .when(marks[r.id] === "working", (el) => el.child(div().size(6).rounded_full().bg(moodColor(t, "working")))),
                 ),
             ),
           ),

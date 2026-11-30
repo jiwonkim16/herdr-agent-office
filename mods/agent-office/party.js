@@ -17,7 +17,7 @@ import {
   cropOffset,
   scaleFor,
 } from "./logic.js";
-import { partyRows, isRail, arenaFor, arenaRoom, onPlatform } from "./party-logic.js";
+import { partyRows, isRail, arenaFor, arenaRoom, onPlatform, moodColor } from "./party-logic.js";
 import { Tracker } from "./tracker.js";
 import { slotRoomRects } from "./room.js";
 import { loadArena } from "./sprites.js";
@@ -41,10 +41,6 @@ const SELECTED = "#ffe08a";
 const MOODS_KEY = "agent-office.moods";
 const EMPTY = "파티가 비어 있어요";
 const WORD = { working: "작업 중", blocked: "대기", failed: "실패", done: "완료", sleep: "휴면" };
-
-// Decoration only: the mood's color, not a measured value.
-const moodColor = (t, mood) =>
-  ({ working: t.ansi2, blocked: t.ansi3, failed: t.ansi1, done: t.ansi6 })[mood] ?? t.ansi8;
 
 // Same rule as the Office marks.
 const markOf = (t, a, mood) =>

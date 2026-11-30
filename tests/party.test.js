@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FIRST_TYPE } from "../mods/agent-office/types.js";
-import { partyRows, speakerOf, dialogueLine, dialogueParts, typePlan, isRail, menuRows, spaceMarks, clipLines, ARENAS, arenaFor, arenaRoom, onPlatform } from "../mods/agent-office/party-logic.js";
+import { partyRows, speakerOf, dialogueLine, dialogueParts, typePlan, isRail, menuRows, spaceMarks, clipLines, moodColor, ARENAS, arenaFor, arenaRoom, onPlatform } from "../mods/agent-office/party-logic.js";
 
 const ag = (address, extra = {}) => ({ address, app: "claude-code", ...extra });
 const live = (address, parent) => ({ address, parent, state: "live" });
@@ -140,4 +140,9 @@ test("onPlatform: overlap, else the room bound nearest the platform", () => {
   assert.deepEqual(onPlatform({ x0: 16, x1: 88, y0: 40, y1: 62 }, band), { x0: 22, x1: 82, y0: 46, y1: 56 });
   assert.deepEqual(onPlatform({ x0: 31, x1: 73, y0: 58, y1: 62 }, band), { x0: 31, x1: 73, y0: 58, y1: 58 });
   assert.deepEqual(onPlatform({ x0: 0, x1: 10, y0: 0, y1: 30 }, band), { x0: 10, x1: 10, y0: 30, y1: 30 });
+});
+
+test("moodColor: working purple, done green, the rest from the theme", () => {
+  const t = { ansi1: "red", ansi2: "green", ansi3: "gold", ansi6: "cyan", ansi8: "grey" };
+  assert.deepEqual(["working", "done", "blocked", "failed", "sleep"].map((m) => moodColor(t, m)), ["#9d8cff", "green", "gold", "red", "grey"]);
 });

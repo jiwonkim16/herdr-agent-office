@@ -58,6 +58,9 @@ export function typePlan(text, maxMs = 1000, minStepMs = 30) {
 
 export const isRail = (width) => width < 120;
 
+// Decoration only, shared by the party and menu: the mood's color, not a measured value. Working is purple (green reads as done).
+export const moodColor = (t, mood) => ({ working: "#9d8cff", blocked: t.ansi3, failed: t.ansi1, done: t.ansi2 })[mood] ?? t.ansi8;
+
 // Per space id: "blocked" when an agent there waits on you, else "working" when one works; absent otherwise.
 export function spaceMarks(agents) {
   const marks = {};
