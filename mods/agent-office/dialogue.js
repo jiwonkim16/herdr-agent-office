@@ -137,7 +137,10 @@ export default class Dialogue {
   portrait(t, who, cx) {
     const frame = h_flex().size(PORTRAIT).flex_none().items_center().justify_center().rounded(4).border(1).border_color(t.border).bg(t.background);
     if (!who) return frame;
-    const ids = this.tracker.assign(agents().filter(isOfficeAgent));
+    const list = agents().filter(isOfficeAgent);
+    // Only for dropping held sprites of agents that left (nothing else here reads what track keeps).
+    this.tracker.track(list, Date.now());
+    const ids = this.tracker.assign(list);
     const id = ids[who.address];
     if (id === undefined) return frame.child(programIcon(t, who, 26));
     const meta = this.tracker.metaOf(who.address, id, Date.now(), cx);

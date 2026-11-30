@@ -52,6 +52,10 @@ async function readMeta(file) {
   }
 }
 
+// Temporary files left by a download that was cut off (a picker closed mid-download). Only ones untouched for
+// 10 minutes go: a younger one may be another copy's download in progress (each curl times out after 60 s).
+const dropStaleParts = (dir) => runCmd("find", [dir, "-maxdepth", "1", "-name", "*.part", "-mmin", "+10", "-delete"], 10000).catch(() => {});
+
 // A sheet smaller than one frame means a bad download or a wrong AnimData: fail, don't draw.
 async function fetchSheet(anim, dex, dir) {
   const name = `${anim.name}-Anim.png`;
@@ -80,6 +84,7 @@ async function fetchSprite(id) {
   if (checking()) throw new Error("no downloads during herdr-app check");
 
   await fs.mkdir(dir, { recursive: true });
+  await dropStaleParts(dir);
   const xmlFile = `${dir}/AnimData.xml`;
   await download(`${BASE}/${dex}/AnimData.xml`, xmlFile);
   const anims = parseAnimData(await readTextFile(xmlFile));
@@ -115,6 +120,7 @@ async function fetchArena(name) {
   if ((await fs.exists(done)) && (await fs.exists(`${appHome()}/${paths.bg}`))) return paths;
   if (checking()) throw new Error("no downloads during herdr-app check");
   await fs.mkdir(dir, { recursive: true });
+  await dropStaleParts(dir);
   for (const part of ["bg", "b"]) await download(`${ARENA_BASE}/${name}_${part}.png`, `${appHome()}/${paths[part]}`);
   await fs.writeFile(done, "");
   return paths;
