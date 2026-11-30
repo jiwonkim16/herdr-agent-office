@@ -215,7 +215,9 @@ export default class AgentOffice extends View {
   }
 
   render(cx) {
-    const t = theme();
+    // Chips stay opaque on the room even when the layout's chrome is translucent.
+    const t0 = theme();
+    const t = { ...t0, chip: /^#[0-9a-f]{8}$/i.test(t0.chrome) ? t0.chrome.slice(0, 7) : t0.chrome };
     const list = agents().filter(isOfficeAgent);
     this.track(list, Date.now());
     const root = v_flex()
@@ -266,7 +268,7 @@ export default class AgentOffice extends View {
           .text_size(12)
           .text_color(t.dim)
           // A chip so the text stays readable on the patterned floor.
-          .child(div().px(8).py(4).rounded(6).bg(t.chrome).child(EMPTY)),
+          .child(div().px(8).py(4).rounded(6).bg(t.chip).child(EMPTY)),
       );
     }
 
@@ -401,7 +403,7 @@ export default class AgentOffice extends View {
       .gap(3)
       .items_center()
       .rounded(4)
-      .bg(t.chrome)
+      .bg(t.chip)
       .text_size(10.5)
       .text_color(t.muted)
       .when(Boolean(icon), (el) =>
@@ -450,7 +452,7 @@ export default class AgentOffice extends View {
                 .justify_center()
                 .items_center()
                 .rounded(2)
-                .bg(t.chrome) // readable on the patterned floor
+                .bg(t.chip) // readable on the patterned floor
                 .text_size(9.5)
                 .font_bold()
                 .text_color(mark[1])
