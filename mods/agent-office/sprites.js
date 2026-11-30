@@ -67,3 +67,25 @@ async function fetchSprite(id) {
   await fs.writeFile(metaFile, JSON.stringify(meta));
   return meta;
 }
+
+// PokeRogue arena art (CC BY-NC-SA 4.0, not in the repository): background and platform, unchanged, pinned commit.
+const ARENA_BASE = "https://raw.githubusercontent.com/pagefaultgames/pokerogue-assets/b7ce1013491141864da412fa733d5ac585b5d453/images/arenas";
+const arenaInflight = new Map();
+export function loadArena(name) {
+  if (!arenaInflight.has(name)) arenaInflight.set(name, fetchArena(name).finally(() => arenaInflight.delete(name)));
+  return arenaInflight.get(name);
+}
+
+async function fetchArena(name) {
+  const rel = `${CACHE_REL}/arenas`;
+  const dir = `${appHome()}/${rel}`;
+  const paths = { bg: `${rel}/${name}_bg.png`, b: `${rel}/${name}_b.png` };
+  // Written last, like meta.json: a half-done download is fetched again.
+  const done = `${dir}/${name}.done`;
+  if (await fs.exists(done)) return paths;
+  if (checking()) throw new Error("no downloads during herdr-app check");
+  await fs.mkdir(dir, { recursive: true });
+  for (const part of ["bg", "b"]) await download(`${ARENA_BASE}/${name}_${part}.png`, `${appHome()}/${paths[part]}`);
+  await fs.writeFile(done, "");
+  return paths;
+}

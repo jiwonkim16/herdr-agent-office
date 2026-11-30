@@ -17,9 +17,10 @@ import {
   cropOffset,
   scaleFor,
 } from "./logic.js";
-import { partyRows, isRail } from "./party-logic.js";
+import { partyRows, isRail, arenaFor, arenaRoom, onPlatform } from "./party-logic.js";
 import { Tracker } from "./tracker.js";
 import { slotRoomRects } from "./room.js";
+import { loadArena } from "./sprites.js";
 
 const HEADER_H = 30;
 const SLOT_H = 72;
@@ -28,6 +29,10 @@ const ROOM = { x: 0, y: 0, w: 104, h: 62 };
 const ROOM_WALL = 14;
 // Fixed size, so computed once; divs are rebuilt each render.
 const ROOM_BG = slotRoomRects(ROOM.w, ROOM.h, ROOM_WALL);
+// The type arena in the same room: background cropped to cover, platform at 0.625× (ellipse 80px wide).
+const ARENA = arenaRoom(ROOM.w, ROOM.h, 0.625);
+const ARENA_RETRY_MS = 60000;
+const SLEEP_DIM = "#00000059";
 const FACE = 22;
 const FRAME_MS = 400;
 const DATA_MS = 5000;
@@ -103,6 +108,8 @@ export default class Party {
   init(_props, cx) {
     this.size = undefined;
     this.chars = {};
+    this.arenas = {};
+    this.arenaNames = {};
     this.tracker = new Tracker();
     this.tick = 0;
     this.frameTask = null;
@@ -117,6 +124,38 @@ export default class Party {
     if (next.width === this.size?.width && next.height === this.size?.height) return;
     this.size = next;
     cx.notify();
+  }
+
+  forget(address) {
+    delete this.chars[address];
+    delete this.arenaNames[address];
+  }
+
+  // Arena name per agent, worked out once per Pokédex number.
+  arenaName(a, dex) {
+    const m = this.arenaNames[a.address];
+    if (m?.dex === dex) return m.name;
+    return (this.arenaNames[a.address] = { dex, name: arenaFor(dex, a.pane || a.address) }).name;
+  }
+
+  // Cached art paths, or null while loading / after a failure (the tile room shows). A failure is retried on a render
+  // 60000ms later, not by the data timer, so an arena nobody shows any more never triggers redraws.
+  arenaOf(name, now, cx) {
+    const s = this.arenas[name];
+    if (s?.bg) return s;
+    if (checking() || s === "loading" || (s?.error && now - s.at < ARENA_RETRY_MS)) return null;
+    this.arenas[name] = "loading";
+    cx.spawn(async (cx) => {
+      try {
+        this.arenas[name] = await loadArena(name);
+      } catch (e) {
+        const error = String(e?.message ?? e);
+        if (!s?.error) console.log(`agent-office: arena ${name} failed: ${error}`);
+        this.arenas[name] = { error, at: Date.now() };
+      }
+      cx.notify();
+    });
+    return null;
   }
 
   rail() {
@@ -154,7 +193,7 @@ export default class Party {
     if (!shown()) return;
     const now = Date.now();
     const list = agents();
-    for (const k of this.tracker.track(list, now)) delete this.chars[k];
+    for (const k of this.tracker.track(list, now)) this.forget(k);
     const moodChanged = list.some((a) => this.tracker.moods[a.address] !== undefined && this.tracker.moods[a.address] !== this.tracker.moodNow(a, now));
     const retry = this.tracker.retryDue(now);
     this.syncFrameTimer(cx);
@@ -167,7 +206,7 @@ export default class Party {
     const t = { ...t0, chip: /^#[0-9a-f]{8}$/i.test(t0.chrome) ? t0.chrome.slice(0, 7) : t0.chrome };
     const now = Date.now();
     const list = agents();
-    for (const k of this.tracker.track(list, now)) delete this.chars[k];
+    for (const k of this.tracker.track(list, now)) this.forget(k);
     const byAddr = new Map(list.map((a) => [a.address, a]));
     const rows = partyRows(list, terminals());
 
@@ -203,7 +242,8 @@ export default class Party {
       if (rail) return this.railRow(t, a, mood, meta);
       if (r.depth === 1) return this.subRow(t, a, mood, meta, tabs.get(a.tab));
       if (meta) walkers.add(a.address);
-      return this.slot(t, a, mood, meta, tabs.get(a.tab), now);
+      const arena = r.pokemon ? this.arenaOf(this.arenaName(a, ids[a.address]), now, cx) : null;
+      return this.slot(t, a, mood, meta, arena, tabs.get(a.tab), now);
     });
     for (const k of Object.keys(this.chars)) if (!walkers.has(k)) delete this.chars[k];
 
@@ -276,7 +316,7 @@ export default class Party {
       );
   }
 
-  slot(t, a, mood, meta, tab, now) {
+  slot(t, a, mood, meta, arena, tab, now) {
     const color = moodColor(t, mood);
     const mark = markOf(t, a, mood);
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
@@ -287,9 +327,24 @@ export default class Party {
       .h(ROOM.h)
       .flex_none()
       .rounded(3)
-      .overflow_hidden()
-      .children(ROOM_BG.map((b) => div().absolute().left(b.x).top(b.y).w(b.w).h(b.h).bg(b.c)));
-    if (meta) room.child(this.walker(a, mood, meta, now));
+      .overflow_hidden();
+    if (arena) {
+      const { bg, plat } = ARENA;
+      room
+        .child(image(arena.bg).absolute().left(bg.left).top(bg.top).w(bg.w).h(bg.h))
+        .child(
+          div()
+            .absolute()
+            .left(plat.left)
+            .top(plat.top)
+            .w(plat.w)
+            .h(plat.h)
+            .overflow_hidden()
+            .child(image(arena.b).absolute().left(plat.img.left).top(plat.img.top).w(plat.img.w).h(plat.img.h)),
+        )
+        .when(mood === "sleep", (el) => el.child(div().absolute().left(0).top(0).w(ROOM.w).h(ROOM.h).bg(SLEEP_DIM)));
+    } else room.children(ROOM_BG.map((b) => div().absolute().left(b.x).top(b.y).w(b.w).h(b.h).bg(b.c)));
+    if (meta) room.child(this.walker(a, mood, meta, arena, now));
     else room.flex().items_center().justify_center().child(programIcon(t, a, 26));
     if (mark)
       room.child(
@@ -346,9 +401,12 @@ export default class Party {
   }
 
   // The walking character inside its slot's room (Office's walk, one cell = the room).
-  walker(a, mood, meta, now) {
+  // On an arena the feet stay on the platform as far as the room allows.
+  walker(a, mood, meta, arena, now) {
     const { scale, w: bw, h: bh } = fit(meta);
-    const floor = cellFloor(ROOM, { l: bw / 2, r: bw / 2, u: Math.max(bh, ROOM_WALL + 4), d: 0 });
+    const floor = arena
+      ? onPlatform(cellFloor(ROOM, { l: bw / 2, r: bw / 2, u: bh, d: 0 }), ARENA.band)
+      : cellFloor(ROOM, { l: bw / 2, r: bw / 2, u: Math.max(bh, ROOM_WALL + 4), d: 0 });
     const mid = { x: (floor.x0 + floor.x1) / 2, y: (floor.y0 + floor.y1) / 2 };
     const ch = (this.chars[a.address] ??= { from: mid, to: mid, start: now, dur: 1, dir: "right", restUntil: now, walking: false });
     ch.floor = floor;

@@ -98,6 +98,8 @@ herdr-app do layout.switch '{"name":"main"}'
 - 상태 막대는 실제 수치가 아니라 상태를 색과 모양으로 보여 주는 **장식**입니다.
 - 사이드바를 접으면(폭 120px 미만) 파티는 캐릭터 얼굴과 상태 점만, 메뉴는 현재 공간 첫 글자만 보이고 `»`로 다시 펼칩니다.
 - Claude Code·Codex가 아닌 에이전트는 캐릭터 대신 프로그램 아이콘을 쓰고, 다른 머신의 에이전트는 머신 이름이 붙습니다.
+- 슬롯의 작은 방 배경은 포켓몬의 첫 번째 타입에 맞는 배틀 장소입니다(PokeRogue 배경 그림을 방 크기에 맞게 잘라 깔고, 아래 가운데에 발판 그림). 캐릭터는 방 안에 다 보이는 범위에서 발판 위에 서고 걷습니다. 장소는 타입마다 1~2곳(23곳)이고 두 곳이면 pane(없으면 터미널 주소)으로 하나를 고정합니다. 휴면 중인 방은 조금 어둡게 그립니다.
+- 그림을 받기 전·받지 못했을 때·Claude Code·Codex가 아닌 에이전트는 기존 타일 방(벽과 체크무늬 바닥)을 그립니다. 받지 못한 장소는 1분 뒤 다음 화면 갱신 때 다시 받습니다.
 
 ### 줄어드는 기능
 
@@ -130,18 +132,18 @@ herdr-app do layout.switch '{"name":"main"}'
 | `~/.config/herdr-app/shared.json`의 `agent-office` 항목 | 포켓몬 배정(지우지 않아도 동작에 영향 없음) |
 | `~/.config/herdr-app/layouts/agent-party.json` | Agent Party를 설치했다면 이 레이아웃(남기면 깨진 레이아웃이 `cmd-shift-l` 순환에 남음) |
 | `~/.config/herdr-app/shared.json`의 `agent-office.moods` | Agent Party의 상태 기록(`agent-office` 항목 안) |
-| `~/.config/herdr-app/data/agent-office/` | 내려받은 그림 캐시(`sprites/`)와 모드 저장소(`store.json`: 크기·타이머 기록) |
+| `~/.config/herdr-app/data/agent-office/` | 내려받은 그림 캐시(포켓몬 `sprites/`, 배틀 장소 `arenas/`)와 모드 저장소(`store.json`: 크기·타이머 기록) |
 
-이 모드의 그림 캐시는 `data/agent-office/` 아래에 있고 `mods/agent-office/.cache`는 쓰지 않습니다. 그래도 `mods/agent-office/` 폴더를 지우면 함께 사라집니다.
+배틀 장소 그림만 지우려면 `~/.config/herdr-app/data/agent-office/arenas/`를 지웁니다(다시 필요하면 또 내려받습니다). 이 모드의 그림 캐시는 `data/agent-office/` 아래에 있고 `mods/agent-office/.cache`는 쓰지 않습니다. 그래도 `mods/agent-office/` 폴더를 지우면 함께 사라집니다.
 
 ## 이 모드가 하는 일 (설치 전 확인)
 
 | 항목 | 내용 |
 |---|---|
-| 네트워크 | `raw.githubusercontent.com`의 PMD SpriteCollab(`PMDCollab/SpriteCollab`)에서 포켓몬 그림(`AnimData.xml`, `Walk/Idle/Sleep-Anim.png`)을 처음 필요할 때 내려받아 캐시합니다. 그 밖의 주소에는 접속하지 않습니다 |
+| 네트워크 | `raw.githubusercontent.com`에서 두 곳만 접속합니다. ① PMD SpriteCollab(`PMDCollab/SpriteCollab`)의 포켓몬 그림(`AnimData.xml`, `Walk/Idle/Sleep-Anim.png`), ② Agent Party 레이아웃에서 PokeRogue 그림 저장소(`pagefaultgames/pokerogue-assets`, 고정 커밋)의 배틀 장소 그림(`images/arenas/<장소>_bg.png`·`<장소>_b.png`, 장소당 2장). 둘 다 처음 필요할 때 내려받아 캐시합니다 |
 | 실행하는 프로그램 | `curl`(그림 다운로드), `sips`(그림 크기 측정, macOS 기본), `find`·`tail`(Claude 대화 기록 찾기·끝부분 읽기), `hc`(herdr-core, Claude 프로세스 번호 조회) |
 | 앱 폴더 밖 읽기 | `~/.claude/sessions/<pid>.json`(세션 ID), `~/.claude/projects/` 아래 `<세션ID>.jsonl`의 끝 40줄. 실패 판단에 필요한 필드(오류 표시 여부, 중단 표시, 거절 사유)만 보며 대화 내용은 화면에 쓰거나 외부로 보내지 않습니다 |
-| 앱 폴더 안 쓰기 | `~/.config/herdr-app/data/agent-office/`(그림 캐시), Herdr 모드 저장소(`store.json`) |
+| 앱 폴더 안 쓰기 | `~/.config/herdr-app/data/agent-office/`(그림 캐시 `sprites/`·`arenas/`), Herdr 모드 저장소(`store.json`) |
 
 - Claude 실패 확인은 에이전트가 작업 중이 아닐 때만, 에이전트당 20초 이상 간격으로 한 번에 하나씩 합니다.
 - Herdr 기본 모드·`AGENTS.md`·`*.d.ts`, 사용자의 `layouts/main.json`·`keys.json`은 고치지 않습니다.
@@ -163,10 +165,12 @@ herdr-app do layout.switch '{"name":"main"}'
 
 - 코드: MIT ([LICENSE](LICENSE)). 아래 글꼴(`mods/agent-office/fonts/`)에는 적용되지 않습니다. 일부 함수는 `mathieucroset/herdr-pokemon-agents`(MIT)에서 옮겼고 해당 함수에 출처 주석이 있습니다.
 - 그림: **PMD SpriteCollab**(`PMDCollab/SpriteCollab`)의 팬 제작물이며 CC BY-NC 4.0(비상업, 출처 표시) 조건입니다. 그림별 제작자는 그 저장소에서 확인합니다. 이 저장소에는 포켓몬 그림(PNG·GIF)을 넣지 않고, 모드가 실행될 때 내려받습니다. 이 방식은 그림 배포 위험을 줄일 뿐 없애지 못합니다. `preview.png`를 넣는다면 포켓몬 없는 화면만 넣습니다.
+- 배틀 장소 그림: **PokeRogue**(`pagefaultgames/pokerogue-assets`) 고정 커밋 `b7ce1013491141864da412fa733d5ac585b5d453`의 `images/arenas/`. 배경 저작자 Squip(유료 의뢰)·Someonealive-QN·redactedinlight(PokeRogue `CREDITS.md`의 "Backgrounds"), `rockycoast`(배경·발판)는 Vari(pokerogue-assets `images/REUSE.toml`). 라이선스 **CC BY-NC-SA 4.0**(비상업, 출처 표시, 동일 조건 변경 허락). 이 저장소에 넣지 않고 실행할 때 `~/.config/herdr-app/data/agent-office/arenas/`로 내려받으며, 파일은 고치지 않고 화면에서 잘라 보여 주기만 합니다. 회사 업무 사용이 비상업 조건에 맞는지는 아래 SpriteCollab과 같이 판단하지 않았습니다.
+- 타입 데이터(`mods/agent-office/types.js`, 도감 1~151번의 첫 번째 타입): PokeAPI(`PokeAPI/pokeapi`) `data/v2/csv/pokemon_types.csv`(slot 1)·`types.csv`, 커밋 `de6760be38b60a3024f1d9054330ff265f0dc619`(2026-11-30). 현재 PokeAPI 기준이라 삐삐·픽시는 페어리 타입입니다. 사실 데이터이며 게임 자산에 대한 권리를 보증하지 않습니다.
 - 글꼴: DotGothic16, SIL OFL 1.1. `Copyright 2020 The DotGothic16 Project Authors (https://github.com/fontworks-fonts/DotGothic16)` (`mods/agent-office/fonts/OFL.txt`). MIT 적용 대상이 아닙니다.
 - 별 배경 그림(`mods/agent-office/art/stars*.png`): 직접 제작, MIT.
 - Pokémon 이름·캐릭터는 Nintendo·Creatures Inc.·GAME FREAK inc.의 상표·저작물입니다. 이 모드는 비공식 팬 작품입니다.
-- **회사 업무에서 쓰는 것이 CC BY-NC 4.0의 비상업 조건에 맞는지는 판단하지 않았습니다. 팀에 공유하기 전에 저장소 소유자가 직접 판단해야 합니다.**
+- **회사 업무에서 쓰는 것이 CC BY-NC 4.0·CC BY-NC-SA 4.0의 비상업 조건에 맞는지는 판단하지 않았습니다. 팀에 공유하기 전에 저장소 소유자가 직접 판단해야 합니다.**
 
 ## 제한
 

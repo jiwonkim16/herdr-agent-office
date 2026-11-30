@@ -46,4 +46,13 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+Not included and not covered by MIT: the battle arena images shown in the
+Agent Party layout are downloaded at run time from PokeRogue
+(https://github.com/pagefaultgames/pokerogue-assets, commit
+b7ce1013491141864da412fa733d5ac585b5d453, images/arenas/), backgrounds by
+Squip, Someonealive-QN and redactedinlight, "rockycoast" by Vari, licensed
+under CC BY-NC-SA 4.0 (https://creativecommons.org/licenses/by-nc-sa/4.0/).
+The Pokémon type list in mods/agent-office/types.js is factual data taken from
+PokeAPI (https://github.com/PokeAPI/pokeapi, data/v2/csv).
+
 Exception: the font files in mods/agent-office/fonts/ are licensed under the SIL Open Font License 1.1 (see mods/agent-office/fonts/OFL.txt), not MIT.

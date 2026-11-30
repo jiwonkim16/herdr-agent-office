@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { partyRows, speakerOf, dialogueLine, dialogueParts, typePlan, isRail, menuRows, spaceMarks, clipLines } from "../mods/agent-office/party-logic.js";
+import { FIRST_TYPE } from "../mods/agent-office/types.js";
+import { partyRows, speakerOf, dialogueLine, dialogueParts, typePlan, isRail, menuRows, spaceMarks, clipLines, ARENAS, arenaFor, arenaRoom, onPlatform } from "../mods/agent-office/party-logic.js";
 
 const ag = (address, extra = {}) => ({ address, app: "claude-code", ...extra });
 const live = (address, parent) => ({ address, parent, state: "live" });
@@ -105,4 +106,38 @@ test("spaceMarks: blocked beats working, idle spaces absent", () => {
 test("clipLines: charPx follows the font size", () => {
   assert.equal(clipLines("가나다라마", 56, 1, 14), "가나다…");
   assert.equal(clipLines("가나다", 56, 1, 14), "가나다");
+});
+
+const PLACES = new Set(Object.values(ARENAS).flat());
+
+test("types: 151 first types, every one has an arena", () => {
+  assert.equal(PLACES.size, 23);
+  assert.equal(FIRST_TYPE.length, 151);
+  for (const [i, type] of FIRST_TYPE.entries()) assert.ok(ARENAS[type], `#${i + 1} ${type}`);
+  assert.deepEqual([FIRST_TYPE[0], FIRST_TYPE[24], FIRST_TYPE[93], FIRST_TYPE[150]], ["grass", "electric", "ghost", "psychic"]);
+});
+
+test("arenaFor: type's place, fixed per key, plains when unknown", () => {
+  assert.equal(arenaFor(4, "p1"), "volcano");
+  assert.equal(arenaFor(25, "x"), "power_plant");
+  for (const dex of [0, 152, NaN, undefined]) assert.equal(arenaFor(dex, "p1"), "plains");
+  for (let dex = 1; dex <= 151; dex++) assert.ok(ARENAS[FIRST_TYPE[dex - 1]].includes(arenaFor(dex, "k")));
+  const keys = Array.from({ length: 20 }, (_, i) => `pane-${i}`);
+  assert.deepEqual(keys.map((k) => arenaFor(1, k)), keys.map((k) => arenaFor(1, k)));
+  assert.deepEqual(new Set(keys.map((k) => arenaFor(1, k))), new Set(["grass", "forest"]));
+});
+
+test("arenaRoom: background covers the room, platform sits bottom-centre inside it", () => {
+  const { bg, plat, band } = arenaRoom(104, 62, 0.625);
+  assert.deepEqual(bg, { left: -3, top: 0, w: 110, h: 62 });
+  assert.ok(bg.left <= 0 && bg.left + bg.w >= 104 && bg.h >= 62);
+  assert.ok(plat.left >= 0 && plat.left + plat.w <= 104 && plat.top + plat.h <= 62 + 1, JSON.stringify(plat));
+  assert.ok(band.y1 < 62 && band.y0 > 40 && Math.abs((band.x0 + band.x1) / 2 - 52) < 0.01, JSON.stringify(band));
+});
+
+test("onPlatform: overlap, else the room bound nearest the platform", () => {
+  const band = { x0: 22, x1: 82, y0: 46, y1: 56 };
+  assert.deepEqual(onPlatform({ x0: 16, x1: 88, y0: 40, y1: 62 }, band), { x0: 22, x1: 82, y0: 46, y1: 56 });
+  assert.deepEqual(onPlatform({ x0: 31, x1: 73, y0: 58, y1: 62 }, band), { x0: 31, x1: 73, y0: 58, y1: 58 });
+  assert.deepEqual(onPlatform({ x0: 0, x1: 10, y0: 0, y1: 30 }, band), { x0: 10, x1: 10, y0: 30, y1: 30 });
 });
