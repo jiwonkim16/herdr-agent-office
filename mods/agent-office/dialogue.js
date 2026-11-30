@@ -1,16 +1,21 @@
 // The Dialogue block: an RPG text box — the speaker's face, their name in gold, and what they say,
-// typed out one character at a time when the speaker or their mood changes.
+// typed out one character at a time when the speaker or their mood changes. For Claude Code the line comes from
+// the speaker's transcript tail (read on speaker/mood change and every 20 s while working or blocked).
 import { div } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, theme, window, shared, settings } from "herdr";
+import { agents, panes, theme, window, shared, settings, checking } from "herdr";
 import { moodOf, isOfficeAgent } from "./logic.js";
-import { speakerOf, dialogueParts, typePlan, clipLines } from "./party-logic.js";
+import { speakerOf, typePlan, clipLines } from "./party-logic.js";
+import { transcriptFacts, dialogueInfo } from "./transcript.js";
+import { transcriptTail } from "./claude.js";
 import { focusAgent, face, programIcon } from "./party.js";
 import { Tracker } from "./tracker.js";
 
 const GOLD = "#e0b44c";
 const SELECTED = "#ffe08a";
 const MOODS_KEY = "agent-office.moods";
+export const PRIVATE_KEY = "agent-office.dialogue.private";
+const READ_MS = 20000;
 // Block is 72px: root PAD + box border/padding (3) + inner border (1) + PY around a 50px row (16px name + 2 × 17px body).
 const PAD = 4;
 const INSET = 4;
@@ -20,6 +25,7 @@ const PORTRAIT = 44;
 const GAP = 10;
 const ARROW = 10;
 const BODY_PX = 14;
+const INFO_PX = 12;
 // Text column width = block width minus everything beside it.
 const textWidth = (w) => w - 2 * (PAD + INSET + PX) - PORTRAIT - 2 * GAP - ARROW;
 
@@ -31,6 +37,15 @@ export default class Dialogue {
     this.text = null;
     this.shown = Infinity;
     this.task = null;
+    // Transcript facts for one speaker; the raw text is never kept.
+    this.paths = new Map();
+    this.facts = null; // { address, facts }
+    this.inflight = false;
+    this.again = null;
+    this.readTask = null;
+    this.speaker = null;
+    this.since = null;
+    this.page = 1;
   }
 
   stop() {
@@ -71,6 +86,41 @@ export default class Dialogue {
 
   close() {
     this.stop();
+    this.readTask?.cancel();
+    this.readTask = null;
+  }
+
+  // One read at a time; a result for someone who is no longer the speaker is dropped.
+  // A change asked for meanwhile reads once more afterwards.
+  read(address, cx) {
+    if (this.inflight) {
+      this.again = address;
+      return;
+    }
+    this.inflight = true;
+    cx.spawn(async (cx) => {
+      const tail = await transcriptTail(address, this.paths);
+      this.inflight = false;
+      if (this.speaker === address) this.facts = { address, facts: tail === null ? null : transcriptFacts(tail) };
+      const again = this.again;
+      this.again = null;
+      if (again && again === this.speaker) this.read(again, cx);
+      cx.notify();
+    });
+  }
+
+  // The 20 s tick runs only while the window shows a working or blocked speaker; it also moves the elapsed time.
+  // Never notifies, so render may call it.
+  poll(on, cx) {
+    if (on === Boolean(this.readTask)) return;
+    this.readTask?.cancel();
+    this.readTask = on
+      ? cx.timer.every(READ_MS, (cx) => {
+          const who = agents().find((a) => a.address === this.speaker);
+          if (who?.app === "claude-code") this.read(who.address, cx);
+          cx.notify();
+        })
+      : null;
   }
 
   // The speaker's face: the party slot's still frame, the program icon for other agents, nothing without a speaker.
@@ -90,16 +140,31 @@ export default class Dialogue {
     const t = { ...t0, chip: /^#[0-9a-f]{8}$/i.test(t0.chrome) ? t0.chrome.slice(0, 7) : t0.chrome };
     const list = agents();
     const who = list.find((a) => a.address === speakerOf(list));
-    let speaker = "";
-    let text = "";
+    const now = Date.now();
+    let info = { speaker: "", line1: "", line2: "", page2: "" };
     let key = "";
+    let mood = null;
     if (who) {
-      const mood = (shared(MOODS_KEY) ?? {})[who.address] ?? moodOf({ status: who.status, failed: false, idleSince: Date.now(), now: Date.now() });
-      ({ speaker, text } = dialogueParts(who, mood));
+      mood = (shared(MOODS_KEY) ?? {})[who.address] ?? moodOf({ status: who.status, failed: false, idleSince: now, now });
       key = `${who.address}|${mood}`;
-    }
+      if (who.address !== this.speaker) {
+        this.speaker = who.address;
+        this.page = 1;
+      }
+      if (key !== this.key) {
+        this.since = now;
+        if (who.app === "claude-code" && !checking()) this.read(who.address, cx);
+      }
+      const facts = this.facts?.address === who.address ? this.facts.facts : null;
+      const branch = panes().find((p) => p.pane === who.pane)?.branch ?? null;
+      info = dialogueInfo(who, mood, facts, { private: shared(PRIVATE_KEY) === true, now, since: this.since, branch });
+    } else this.speaker = null;
+    if (!checking()) this.poll(window()?.visible === true && (mood === "working" || mood === "blocked"), cx);
+    const { speaker } = info;
+    const text = this.page === 2 ? info.page2 : info.line1;
+    const small = this.page === 1 ? info.line2 : "";
     this.type(key, text, cx);
-    const body = clipLines([...text].slice(0, this.shown).join(""), textWidth(this.width), 2, BODY_PX);
+    const body = clipLines([...text].slice(0, this.shown).join(""), textWidth(this.width), small ? 1 : 2, BODY_PX);
 
     return div()
       .id("dialogue-root")
@@ -141,9 +206,26 @@ export default class Dialogue {
                   .h_full()
                   .overflow_hidden()
                   .child(div().h(16).flex_none().line_height("16px").truncate().text_size(13).font_bold().text_color(GOLD).child(speaker))
-                  .child(div().line_height("17px").text_size(BODY_PX).text_color(t.foreground).child(body)),
+                  .child(div().line_height("17px").text_size(BODY_PX).text_color(t.foreground).child(body))
+                  .when(Boolean(small), (el) => el.child(div().h(17).flex_none().line_height("17px").truncate().text_size(INFO_PX).text_color(t.muted).child(small))),
               )
-              .child(v_flex().w(ARROW).h_full().flex_none().justify_end().child(div().text_size(11).text_color(SELECTED).child("▼"))),
+              // ▼ flips page 1 ↔ 2 and keeps the click from reaching the box (which focuses the agent).
+              .child(
+                v_flex()
+                  .id("dialogue-page")
+                  .w(ARROW)
+                  .h_full()
+                  .flex_none()
+                  .justify_end()
+                  .when(Boolean(who), (el) =>
+                    el.on_click((_, cx) => {
+                      cx.stop_propagation();
+                      this.page = this.page === 1 ? 2 : 1;
+                      cx.notify();
+                    }),
+                  )
+                  .child(div().text_size(11).text_color(SELECTED).child("▼")),
+              ),
           ),
       );
   }
