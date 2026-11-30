@@ -39,3 +39,18 @@ test("layout look: ui font ships with the mod", () => {
   assert.ok(existsSync(new URL("../mods/agent-office/fonts/DotGothic16-Regular.ttf", import.meta.url)));
   assert.ok(existsSync(new URL("../mods/agent-office/fonts/OFL.txt", import.meta.url)));
 });
+
+const nodes = [];
+(function walk(n) { nodes.push(n); (n.children ?? []).forEach(walk); })(layout);
+
+test("layout paint: images exist", () => {
+  const imgs = nodes.map((n) => n.background?.image).filter(Boolean);
+  assert.ok(imgs.length >= 1, "at least one background image");
+  for (const p of imgs) assert.ok(existsSync(new URL("../" + p, import.meta.url)), p); // paths are relative to ~/.config/herdr-app, same layout as the repo
+});
+
+test("layout paint: panes are framed", () => {
+  const pane = nodes.find((n) => n.content?.tab)?.content.pane;
+  assert.ok(pane.border && pane.focus);
+  assert.notEqual(pane.border.color, pane.focus.color);
+});

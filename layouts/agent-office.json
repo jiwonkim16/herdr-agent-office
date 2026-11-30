@@ -47,7 +47,16 @@
               },
               "min": 90
             },
-            { "id": "office", "type": "block", "size": { "px": 220 }, "content": { "mod": "agent-office" } }
+            {
+              "id": "office",
+              "type": "block",
+              "size": {
+                "px": 220
+              },
+              "content": {
+                "mod": "agent-office"
+              }
+            }
           ]
         },
         {
@@ -69,7 +78,10 @@
       },
       "min": 44,
       "max": 480,
-      "background": "chrome",
+      "background": {
+        "image": "mods/agent-office/art/stars.png",
+        "fit": "cover"
+      },
       "resizable": false
     },
     {
@@ -107,15 +119,15 @@
                   },
                   "background": "background",
                   "border": {
-                    "width": 1,
-                    "color": "border"
+                    "width": 2,
+                    "color": "#e0b44c"
                   },
                   "focus": {
-                    "width": 1,
-                    "color": "accent"
+                    "width": 2,
+                    "color": "#ffe08a"
                   },
-                  "radius": 10,
-                  "gap": 8,
+                  "radius": 6,
+                  "gap": 10,
                   "lone": true
                 }
               }
@@ -155,7 +167,11 @@
             }
           ],
           "padding": 8,
-          "gap": 8
+          "gap": 8,
+          "background": {
+            "image": "mods/agent-office/art/stars-canvas.png",
+            "fit": "cover"
+          }
         },
         {
           "id": "status",

@@ -3,3 +3,5 @@
 !preview.png
 .DS_Store
 .cache/
+!mods/agent-office/art/stars.png
+!mods/agent-office/art/stars-canvas.png
