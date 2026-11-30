@@ -28,6 +28,7 @@ import {
   BUBBLE_H,
   MARK,
 } from "./logic.js";
+import { markOf } from "./party-logic.js";
 import { Tracker } from "./tracker.js";
 import { roomRects } from "./room.js";
 
@@ -120,7 +121,7 @@ export default class Office {
     const now = Date.now();
     const list = agents().filter(isOfficeAgent);
     this.dropLeft(this.tracker.track(list, now));
-    // Compared with the last render's mood before the next render overwrites it (e.g. idle → sleep after 180 s).
+    // Compared with the last render's mood before the next render overwrites it (e.g. idle → sleep after SLEEP_AFTER_MS).
     const moodChanged = list.some((a) => this.tracker.moods[a.address] !== undefined && this.tracker.moods[a.address] !== this.tracker.moodNow(a, now));
     const retry = this.tracker.retryDue(now);
     this.syncFrameTimer(cx);
@@ -290,13 +291,7 @@ export default class Office {
     const tagW = labelW || (this.hovered.has(a.address) ? TAG_W : 0);
     const bw = Math.max(w, tagW);
     const left = Math.round(ch.to.x - bw / 2);
-    const mark =
-      mood === "blocked" ? ["!", t.blocked]
-      : mood === "failed" ? ["✗", t.blocked]
-      : mood === "done" && a.status === "done" ? ["✓", t.done]
-      : mood === "waiting" ? ["…", t.ansi6]
-  : mood === "sleep" ? ["zZ", t.muted]
-      : null;
+    const mark = markOf(t, mood);
 
     let body;
     if (sheet) {

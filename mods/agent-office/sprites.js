@@ -82,7 +82,8 @@ async function fetchArena(name) {
   const paths = { bg: `${rel}/${name}_bg.png`, b: `${rel}/${name}_b.png` };
   // Written last, like meta.json: a half-done download is fetched again.
   const done = `${dir}/${name}.done`;
-  if (await fs.exists(done)) return paths;
+  // The marker alone is not trusted: a deleted PNG means fetching again.
+  if ((await fs.exists(done)) && (await fs.exists(`${appHome()}/${paths.bg}`))) return paths;
   if (checking()) throw new Error("no downloads during herdr-app check");
   await fs.mkdir(dir, { recursive: true });
   for (const part of ["bg", "b"]) await download(`${ARENA_BASE}/${name}_${part}.png`, `${appHome()}/${paths[part]}`);

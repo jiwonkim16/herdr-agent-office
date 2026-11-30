@@ -15,7 +15,7 @@ The `agent-office` mod draws, top to bottom:
 - **Header**, 30px, `Office` in 11.5px medium `theme().dim`, 16px left padding, on `theme().chrome` with a 1px `theme().border` line on top.
 - **Room**, the rest (220 − 30 − 1 = 189px, ×zoom on screen), `theme().surface`, `overflow_hidden`. Behind the characters, an original pixel-art office seen from above, drawn as plain rectangles (`room.js`, fixed warm palette, not theme colours): a 34px striped wall with a window, a clock and a bookshelf, a checkered floor, a PC desk and chair under the window, a runner rug along the left edge, a door mat at the bottom and a potted plant in the bottom-right corner. Recomputed only when the room's size changes.
 - **Character**, inside its own cell, top to bottom: room for the bubble, the sprite frame, a name tag under its feet. The tag is a 104px-max, 16px-high rounded box (`theme().chrome` with its alpha dropped so it is opaque, 10.5px `theme().muted`) with the agent's program icon (`AgentInfo.program.icon`, an `svg` tinted `theme().foreground` when `program.tint`, else an `image`, 11×11) and the name: pane name, else tab name if it was named, else space name, else the terminal address.
-- **Mark**, a 14×12 box (`theme().chrome` with its alpha dropped, opaque, rounded 2px, 9.5px bold, centered) just outside the sprite frame's top-right corner, overlapping the frame by 3px each way, so even a 0.5× sprite keeps its face: `!` (`theme().blocked`), `✗` (`theme().blocked`), `✓` (`theme().done`), `…` (`theme().ansi6`) or `zZ` (`theme().muted`).
+- **Mark**, a 14×12 box (`theme().chrome` with its alpha dropped, opaque, rounded 2px, 9.5px bold, centered) just outside the sprite frame's top-right corner, overlapping the frame by 3px each way, so even a 0.5× sprite keeps its face: `!`, `✗`, `✓`, `…` or `zZ`. The glyph and its colour come from `markOf(t, mood)` in `party-logic.js`, which takes the colour from `moodColor` (gold, red, green, sky, grey), so Office, party and menu share one table.
 - **Bubble**, 18px high, 2px above the head: rounded 6px, `theme().raised`, 1px `theme().border`, 11px `theme().foreground`, at most the cell width − 4, text truncated with `…`.
 - **Empty room**: no agents → centered 12px `theme().dim` text `실행 중인 Claude Code·Codex가 없습니다` in a chip (`theme().chrome` with its alpha dropped, opaque, rounded 6px, 8×4px padding) so it stays readable on the patterned floor.
 - **Placeholder**: a 28px round `theme().dim` dot while a sprite is downloading or failed.
@@ -27,7 +27,7 @@ Only agents whose `app` is `claude-code` or `codex` are shown. One mood per agen
 | Mood | When | Look |
 |---|---|---|
 | failed | Claude only; not `working`; last main-thread record in the transcript is an API error, a refusal or `[Request interrupted…` | Idle frame 0, red `✗`; cleared when the agent turns `working` |
-| blocked | status `blocked` | Idle frame 0, red `!` |
+| blocked | status `blocked` | Idle frame 0, gold `!` |
 | working | status `working` | Walk sheet, frame advances; walks around; bubble with the terminal title |
 | done | status `done` (answered, not yet seen) | Idle frame 0; `✓` |
 | waiting | status `idle` (answered and seen: usually waiting for the next instruction) for less than 1800000ms; an agent already `idle` when first seen counts from that moment | Idle frame 0; `…` in `ansi6` (sky) |

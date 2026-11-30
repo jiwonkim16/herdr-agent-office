@@ -17,7 +17,7 @@ import {
   cropOffset,
   scaleFor,
 } from "./logic.js";
-import { partyRows, isRail, arenaFor, arenaRoom, onPlatform, moodColor } from "./party-logic.js";
+import { partyRows, isRail, arenaFor, arenaRoom, onPlatform, moodColor, markOf } from "./party-logic.js";
 import { Tracker } from "./tracker.js";
 import { slotRoomRects } from "./room.js";
 import { loadArena } from "./sprites.js";
@@ -41,15 +41,6 @@ const SELECTED = "#ffe08a";
 const MOODS_KEY = "agent-office.moods";
 const EMPTY = "파티가 비어 있어요";
 const WORD = { working: "작업 중", blocked: "확인 필요", waiting: "입력 대기", failed: "실패", done: "완료", sleep: "휴면" };
-
-// Same rule as the Office marks.
-const markOf = (t, a, mood) =>
-  mood === "blocked" ? ["!", t.blocked]
-  : mood === "failed" ? ["✗", t.blocked]
-  : mood === "done" && a.status === "done" ? ["✓", t.done]
-  : mood === "waiting" ? ["…", t.ansi6]
-  : mood === "sleep" ? ["zZ", t.muted]
-  : null;
 
 const shown = () => window()?.visible === true && !find(layout(), "sidebar")?.hidden;
 
@@ -315,7 +306,7 @@ export default class Party {
 
   slot(t, a, mood, meta, arena, tab, now) {
     const color = moodColor(t, mood);
-    const mark = markOf(t, a, mood);
+    const mark = markOf(t, mood);
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
     const label = labelOf(a, tab);
     const room = div()

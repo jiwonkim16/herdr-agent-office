@@ -1,4 +1,4 @@
-import { isOfficeAgent, cleanTitle, hashString } from "./logic.js";
+import { isOfficeAgent, cleanTitle, hashString, moodOf } from "./logic.js";
 import { FIRST_TYPE } from "./types.js";
 
 // Rows in agents() order; live children (and deeper) sit right under their top ancestor at depth 1.
@@ -62,12 +62,17 @@ export const isRail = (width) => width < 120;
 // Decoration only, shared by the party and menu: the mood's color, not a measured value. Working is purple (green reads as done).
 export const moodColor = (t, mood) => ({ working: "#9d8cff", blocked: t.ansi3, failed: t.ansi1, waiting: t.ansi6, done: t.ansi2 })[mood] ?? t.ansi8;
 
-// Per space id: "blocked" when an agent there waits on you, else "working" when one works; absent otherwise.
-export function spaceMarks(agents) {
+// The glyph a mood shows beside an agent (Office and party), colored by moodColor; null for working.
+const GLYPH = { blocked: "!", failed: "✗", done: "✓", waiting: "…", sleep: "zZ" };
+export const markOf = (t, mood) => (GLYPH[mood] ? [GLYPH[mood], moodColor(t, mood)] : null);
+
+// Most urgent first. Per space id: the mood of its most urgent agent; absent when it has none.
+const URGENCY = ["blocked", "failed", "working", "waiting", "done", "sleep"];
+export function spaceMarks(agents, moods = {}) {
   const marks = {};
   for (const a of agents) {
-    if (a.status === "blocked") marks[a.space] = "blocked";
-    else if (a.status === "working" && !marks[a.space]) marks[a.space] = "working";
+    const mood = moods[a.address] ?? moodOf({ status: a.status, failed: false, idleSince: null, now: 0 });
+    if (!(a.space in marks) || URGENCY.indexOf(mood) < URGENCY.indexOf(marks[a.space])) marks[a.space] = mood;
   }
   return marks;
 }

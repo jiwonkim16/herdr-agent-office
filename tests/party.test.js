@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FIRST_TYPE } from "../mods/agent-office/types.js";
-import { partyRows, speakerOf, dialogueLine, dialogueParts, typePlan, isRail, menuRows, spaceMarks, clipLines, moodColor, ARENAS, arenaFor, arenaRoom, onPlatform } from "../mods/agent-office/party-logic.js";
+import { partyRows, speakerOf, dialogueLine, dialogueParts, typePlan, isRail, menuRows, spaceMarks, markOf, clipLines, moodColor, ARENAS, arenaFor, arenaRoom, onPlatform } from "../mods/agent-office/party-logic.js";
 
 const ag = (address, extra = {}) => ({ address, app: "claude-code", ...extra });
 const live = (address, parent) => ({ address, parent, state: "live" });
@@ -95,15 +95,30 @@ test("dialogueParts: speaker apart from the line", () => {
   assert.deepEqual(dialogueParts(a, "sleep"), { speaker: "jptour", text: "zZ…" });
   assert.deepEqual(dialogueParts({ title: "DB" }, "working"), { speaker: "", text: "DB" });
 });
-test("spaceMarks: blocked beats working, idle spaces absent", () => {
+test("spaceMarks: the most urgent mood per space, empty spaces absent", () => {
+  const order = ["sleep", "done", "waiting", "working", "failed", "blocked"];
+  // Each step adds a more urgent agent to space 1; the winner follows the order.
+  order.reduce((agents, mood, i) => {
+    const next = [...agents, { address: `a${i}`, space: "1" }];
+    const moods = Object.fromEntries(next.map((a, j) => [a.address, order[j]]));
+    assert.deepEqual(spaceMarks(next, moods), { 1: mood });
+    return next;
+  }, []);
+  assert.deepEqual(spaceMarks([], {}), {});
+});
+test("spaceMarks: shared mood wins, else the status decides", () => {
   const list = [
-    { space: "1", status: "working" },
-    { space: "1", status: "blocked" },
-    { space: "2", status: "working" },
-    { space: "2", status: "done" },
-    { space: "3", status: "idle" },
+    { address: "a", space: "1", status: "idle" },
+    { address: "b", space: "2", status: "working" },
+    { address: "c", space: "3", status: "blocked" },
+    { address: "d", space: "4", status: "done" },
   ];
-  assert.deepEqual(spaceMarks(list), { 1: "blocked", 2: "working" });
+  assert.deepEqual(spaceMarks(list, { a: "sleep" }), { 1: "sleep", 2: "working", 3: "blocked", 4: "done" });
+  assert.deepEqual(spaceMarks(list)[1], "waiting");
+});
+test("markOf: glyph and moodColor; working has none", () => {
+  const t = { ansi1: "red", ansi2: "green", ansi3: "gold", ansi6: "cyan", ansi8: "grey" };
+  assert.deepEqual(["blocked", "failed", "done", "waiting", "sleep", "working"].map((m) => markOf(t, m)), [["!", "gold"], ["✗", "red"], ["✓", "green"], ["…", "cyan"], ["zZ", "grey"], null]);
 });
 test("clipLines: charPx follows the font size", () => {
   assert.equal(clipLines("가나다라마", 56, 1, 14), "가나다…");
