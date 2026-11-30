@@ -19,11 +19,15 @@ import {
 } from "./logic.js";
 import { partyRows, isRail } from "./party-logic.js";
 import { Tracker } from "./tracker.js";
+import { slotRoomRects } from "./room.js";
 
 const HEADER_H = 30;
-const SLOT_H = 64;
+const SLOT_H = 72;
 const SUB_H = 30;
-const ROOM = { x: 0, y: 0, w: 76, h: 46 };
+const ROOM = { x: 0, y: 0, w: 104, h: 62 };
+const ROOM_WALL = 14;
+// Fixed size, so computed once; divs are rebuilt each render.
+const ROOM_BG = slotRoomRects(ROOM.w, ROOM.h, ROOM_WALL);
 const FACE = 22;
 const FRAME_MS = 400;
 const DATA_MS = 5000;
@@ -49,7 +53,7 @@ const shown = () => window()?.visible === true && !find(layout(), "sidebar")?.hi
 
 // The same toggle as the agents mod's rail ».
 function toggleSidebar() {
-  const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+  const narrow = () => isRail(find(layout(), "sidebar")?.size?.px ?? Infinity);
   const width = find(layout(), "sidebar")?.size?.px;
   if (!narrow()) setShared("sidebar.width", width);
   setShared("sidebar.collapsed", !narrow());
@@ -58,13 +62,13 @@ function toggleSidebar() {
 
 const focusAgent = (a) => (a.pane ? run("pane.focus", { pane: a.pane }) : run("agent.focus", { terminal: a.address }));
 
-// Biggest frame of the sprite at the room's scale (shrunk to fit the room), so the feet don't jump when sheets swap.
+// Biggest frame of the sprite at Office scale (shrunk only if taller or wider than the room allows), so the feet don't jump when sheets swap.
 function fit(meta) {
   const s = scaleFor(meta.walk.fh);
   const sheets = [meta.walk, meta.idle, meta.sleep];
   const w = Math.max(...sheets.map((x) => x.fw * s));
   const h = Math.max(...sheets.map((x) => x.fh * s));
-  const k = Math.min(1, (ROOM.h - 2) / h, ROOM.w / 2 / w);
+  const k = Math.min(1, (ROOM.h - 4) / h, (ROOM.w * 0.6) / w);
   return { scale: s * k, w: w * k, h: h * k };
 }
 
@@ -250,7 +254,14 @@ export default class Party {
     const mark = markOf(t, a, mood);
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
     const label = labelOf(a, tab);
-    const room = div().relative().w(ROOM.w).h(ROOM.h).flex_none().rounded(3).overflow_hidden().bg(t.surface);
+    const room = div()
+      .relative()
+      .w(ROOM.w)
+      .h(ROOM.h)
+      .flex_none()
+      .rounded(3)
+      .overflow_hidden()
+      .children(ROOM_BG.map((b) => div().absolute().left(b.x).top(b.y).w(b.w).h(b.h).bg(b.c)));
     if (meta) room.child(this.walker(a, mood, meta, now));
     else room.flex().items_center().justify_center().child(this.icon(t, a, 26));
     if (mark)
@@ -336,7 +347,7 @@ export default class Party {
   // The walking character inside its slot's room (Office's walk, one cell = the room).
   walker(a, mood, meta, now) {
     const { scale, w: bw, h: bh } = fit(meta);
-    const floor = cellFloor(ROOM, { l: bw / 2, r: bw / 2, u: bh, d: 0 });
+    const floor = cellFloor(ROOM, { l: bw / 2, r: bw / 2, u: Math.max(bh, ROOM_WALL + 4), d: 0 });
     const mid = { x: (floor.x0 + floor.x1) / 2, y: (floor.y0 + floor.y1) / 2 };
     const ch = (this.chars[a.address] ??= { from: mid, to: mid, start: now, dur: 1, dir: "right", restUntil: now, walking: false });
     ch.floor = floor;
