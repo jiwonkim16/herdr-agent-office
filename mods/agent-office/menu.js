@@ -2,15 +2,14 @@
 import { div } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 import { spaces, agents, run, openOverlay, theme, shared, settings } from "herdr";
-import { menuRows, spaceMarks, isRail, moodColor } from "./party-logic.js";
+import { menuRows, spaceMarks, markOf, isRail, moodColor } from "./party-logic.js";
 
 // Layout menu px 150 = root p4 × 2 + box border/padding 3 × 2 + inner border 1 × 2 + HEADER_H + 5 × ROW_H.
 const HEADER_H = 24;
 const ROW_H = 22;
 const GOLD = "#e0b44c";
 const SELECTED = "#ffe08a";
-// The default spaces mod's palette for the color names in shared("space.colors").
-const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+const MOODS_KEY = "agent-office.moods";
 
 export default class Menu {
   init() {
@@ -25,11 +24,14 @@ export default class Menu {
     const sp = spaces();
     const rows = menuRows(sp, sp.find((s) => s.active)?.id);
     const rail = this.width !== undefined && isRail(this.width);
-    const colors = shared("space.colors") ?? {};
-    const marks = spaceMarks(agents());
-    const fill = (id) => {
-      const c = colors[id] ?? "ansi6";
-      return c.startsWith("#") ? c : MARK[c] ?? t[c];
+    const marks = spaceMarks(agents(), shared(MOODS_KEY) ?? {});
+    // The space's most urgent agent: ! or ✗ as text, any other mood as a dot, no agent = a dim empty ring.
+    const mark = (id) => {
+      const mood = marks[id];
+      if (!mood) return div().size(6).flex_none().rounded_full().border(1).border_color(t.dim);
+      const m = markOf(t, mood);
+      if (mood === "blocked" || mood === "failed") return div().flex_none().text_size(mood === "blocked" ? 13 : 11).font_bold().text_color(m[1]).child(m[0]);
+      return div().size(6).flex_none().rounded_full().bg(moodColor(t, mood));
     };
     const at = rows.findIndex((r) => r.current);
     if (rows[at]?.id !== this.revealed) {
@@ -100,16 +102,8 @@ export default class Menu {
                 .on_click(() => run("space.select", { id: r.id }))
                 .on_mouse_down("right", () => openOverlay({ mod: "menu", kind: "popup", width: 200, height: 260, props: { tab: "space", target: { id: r.id } } }))
                 .child(div().w(8).flex_none().text_size(10).text_color(SELECTED).child(r.current ? "▶" : ""))
-                .child(div().size(6).flex_none().rounded_full().bg(fill(r.id)))
+                .child(h_flex().w(10).flex_none().justify_center().child(mark(r.id)))
                 .child(div().flex_1().min_w(0).truncate().text_size(14).text_color(r.current ? SELECTED : t.foreground).child(r.name))
-                .child(
-                  h_flex()
-                    .w(10)
-                    .flex_none()
-                    .justify_center()
-                    .when(marks[r.id] === "blocked", (el) => el.text_size(13).font_bold().text_color(GOLD).child("!"))
-                    .when(marks[r.id] === "working", (el) => el.child(div().size(6).rounded_full().bg(moodColor(t, "working")))),
-                ),
             ),
           ),
       ]),
