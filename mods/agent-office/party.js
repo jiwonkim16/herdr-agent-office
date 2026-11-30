@@ -13,7 +13,8 @@ import {
   walkDuration,
   positionAt,
   facing,
-  sheetRow,
+  facingRow,
+  isMoving,
   cropOffset,
   faceLayout,
   scaleFor,
@@ -79,7 +80,7 @@ function nameIcon(t, a) {
 export function face(meta, size, scale, mood, tick = 0) {
   const sheet = mood === "working" ? meta.walk : mood === "sleep" ? meta.sleep : meta.idle;
   const col = mood === "working" ? tick % sheet.frames : 0;
-  const row = sheetRow(sheet.rows, mood === "sleep" ? "sleep" : "right");
+  const row = facingRow(sheet.rows, mood, false, "right");
   const g = faceLayout(meta.idle, meta.face, sheet, row, col, size, scale);
   return div()
     .relative()
@@ -444,7 +445,7 @@ export default class Party {
     const sheet = mood === "sleep" ? meta.sleep : mood === "working" ? meta.walk : meta.idle;
     const [w, h] = [sheet.fw * scale, sheet.fh * scale];
     const col = mood === "working" ? this.tick % sheet.frames : 0;
-    const off = cropOffset(sheet.fw, sheet.fh, col, sheetRow(sheet.rows, mood === "sleep" ? "sleep" : ch.dir), scale);
+    const off = cropOffset(sheet.fw, sheet.fh, col, facingRow(sheet.rows, mood, isMoving(mood, ch, now), ch.dir), scale);
     return div()
       .id(`walk-${a.address}`)
       .absolute()

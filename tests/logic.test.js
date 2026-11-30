@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, planCells, assignCells, labelFor, bubbleFits, reach, cellFloor, bubbleBox, TAG_H, BUBBLE_H, MARK, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows, downloadsToStart, holdSprite } from "../mods/agent-office/logic.js";
+import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, facingRow, isMoving, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, planCells, assignCells, labelFor, bubbleFits, reach, cellFloor, bubbleBox, TAG_H, BUBBLE_H, MARK, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows, downloadsToStart, holdSprite } from "../mods/agent-office/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);
@@ -88,6 +88,7 @@ test("sheet geometry", () => {
   assert.equal(sheetRow(8, "left"), 6);
   assert.equal(sheetRow(1, "left"), 0);
   assert.equal(sheetRow(8, "sleep"), 0);
+  assert.equal(sheetRow(8, "down"), 0);
   assert.equal(frameCount({ fw: 32, durations: [8, 10, 8, 10] }, 128), 4);
   assert.equal(frameCount({ fw: 32, durations: [8, 10, 8, 10, 9] }, 128), 4);
   assert.equal(frameCount({ fw: 32, durations: [] }, 128), 1);
@@ -356,4 +357,18 @@ test("holdSprite: keeps the last shown sprite while a new number loads", () => {
   assert.equal(holdSprite(held, "t1", null), "A"); // rerolled, B still loading
   assert.equal(holdSprite(held, "t1", "B"), "B");
   assert.equal(holdSprite(held, "t2", null), null);
+});
+
+test("facing row: front unless actually moving", () => {
+  assert.equal(facingRow(8, "working", true, "right"), 2);
+  assert.equal(facingRow(8, "working", true, "left"), 6);
+  assert.equal(facingRow(8, "working", false, "left"), 0);
+  assert.equal(facingRow(8, "waiting", false, "right"), 0);
+  assert.equal(facingRow(8, "sleep", true, "right"), 0);
+  assert.equal(facingRow(1, "working", true, "left"), 0);
+  const ch = { walking: true, start: 1000, dur: 500 };
+  assert.equal(isMoving("working", ch, 1499), true);
+  assert.equal(isMoving("working", ch, 1500), false);
+  assert.equal(isMoving("working", { ...ch, walking: false }, 1100), false);
+  assert.equal(isMoving("waiting", ch, 1100), false);
 });

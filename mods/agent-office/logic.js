@@ -97,8 +97,14 @@ export function parseSipsSize(stdout) {
 
 export const scaleFor = (walkFh) => (walkFh > 64 ? 0.5 : 1);
 
-const SHEET_ROW = { right: 2, left: 6, sleep: 0 };
+const SHEET_ROW = { down: 0, right: 2, left: 6, sleep: 0 };
 export const sheetRow = (rows, dir) => Math.min(SHEET_ROW[dir], rows - 1);
+
+// A walker really changes position only between its start and arrival; `ch.walking` stays true after arriving.
+export const isMoving = (mood, ch, now) => mood === "working" && ch.walking && now < ch.start + ch.dur;
+
+// Everyone faces front (row 0) except asleep (sleep row) and a character actually moving (its side).
+export const facingRow = (rows, mood, moving, dir) => sheetRow(rows, mood === "sleep" ? "sleep" : moving ? dir : "down");
 
 export const frameCount = (anim, sheetW) =>
   Math.max(1, Math.min(anim.durations.length || 1, Math.floor(sheetW / anim.fw)));

@@ -20,7 +20,8 @@ import {
   walkDuration,
   positionAt,
   facing,
-  sheetRow,
+  facingRow,
+  isMoving,
   cropOffset,
   scaleFor,
   TAG_W,
@@ -237,7 +238,7 @@ export default class Office {
       const text = said && (ch.talking || now >= ch.start + ch.dur) ? said : null;
       ch.talking = Boolean(text);
       const box = text && bubbleBox(text, ch.to.x, cell);
-      return { a, meta, scale, sheet, mood, w, h, ch, text, box, labelW };
+      return { a, meta, scale, sheet, mood, w, h, ch, text, box, labelW, now };
     });
 
     const tabs = new Map(spaces().flatMap((s) => s.tabs).map((tab) => [tab.id, tab]));
@@ -285,7 +286,7 @@ export default class Office {
     });
   }
 
-  character(t, { a, scale, sheet, mood, w, h, ch, labelW }, tab) {
+  character(t, { a, scale, sheet, mood, w, h, ch, labelW, now }, tab) {
     // A tag with no room in the cell shows at full width while hovered.
     const tagW = labelW || (this.hovered.has(a.address) ? TAG_W : 0);
     const bw = Math.max(w, tagW);
@@ -295,7 +296,7 @@ export default class Office {
     let body;
     if (sheet) {
       const col = mood === "working" ? this.tick % sheet.frames : 0;
-      const off = cropOffset(sheet.fw, sheet.fh, col, sheetRow(sheet.rows, mood === "sleep" ? "sleep" : ch.dir), scale);
+      const off = cropOffset(sheet.fw, sheet.fh, col, facingRow(sheet.rows, mood, isMoving(mood, ch, now), ch.dir), scale);
       body = div()
         .relative()
         .overflow_hidden()
