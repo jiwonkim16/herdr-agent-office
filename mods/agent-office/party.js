@@ -24,15 +24,17 @@ import { slotRoomRects } from "./room.js";
 import { loadArena } from "./sprites.js";
 
 const HEADER_H = 30;
-const SLOT_H = 72;
+const SLOT_H = 88;
 const SUB_H = 42;
 const SUB_FACE = 34;
-const ROOM = { x: 0, y: 0, w: 104, h: 62 };
+const ROOM = { x: 0, y: 0, w: 116, h: 78 };
 const ROOM_WALL = 14;
+// Main characters are drawn this much bigger than Office scale, so they stand clearly above the sub-agent faces.
+const PARTY_ZOOM = 1.5;
 // Fixed size, so computed once; divs are rebuilt each render.
 const ROOM_BG = slotRoomRects(ROOM.w, ROOM.h, ROOM_WALL);
-// The type arena in the same room: background cropped to cover, platform at 0.625× (ellipse 80px wide).
-const ARENA = arenaRoom(ROOM.w, ROOM.h, 0.625);
+// The type arena in the same room: background cropped to cover, platform at 0.7× (ellipse ~90px wide).
+const ARENA = arenaRoom(ROOM.w, ROOM.h, 0.7);
 const ARENA_RETRY_MS = 60000;
 const SLEEP_DIM = "#00000059";
 const FACE = 22;
@@ -72,28 +74,32 @@ function nameIcon(t, a) {
   return a.program.tint ? svg(icon).size(ICON).flex_none().text_color(t.foreground) : image(icon).w(ICON).h(ICON).flex_none();
 }
 
-// The idle sheet's first frame, its visible body (meta.face, when known) centered and fitted into a size×size square.
-export function face(meta, size) {
-  const sheet = meta.idle;
-  const g = faceLayout(sheet, sheetRow(sheet.rows, "right"), meta.face, size);
-  return h_flex()
+// A face cell: the sprite at the main slot's scale, body centered. Walks in place while `walking`, sleeps when asleep, else idle's first frame.
+export function face(meta, size, scale, mood, tick = 0) {
+  const sheet = mood === "working" ? meta.walk : mood === "sleep" ? meta.sleep : meta.idle;
+  const col = mood === "working" ? tick % sheet.frames : 0;
+  const row = sheetRow(sheet.rows, mood === "sleep" ? "sleep" : "right");
+  const g = faceLayout(meta.idle, meta.face, sheet, row, col, size, scale);
+  return div()
+    .relative()
+    .overflow_hidden()
     .size(size)
     .flex_none()
-    .items_center()
-    .justify_center()
     .child(
       div()
-        .relative()
-        .overflow_hidden()
+        .absolute()
+        .left(g.left)
+        .top(g.top)
         .w(g.w)
         .h(g.h)
-        .child(image(sheet.path).absolute().left(g.left).top(g.top).w(g.sheetW).h(g.sheetH)),
+        .overflow_hidden()
+        .child(image(sheet.path).absolute().left(g.imgLeft).top(g.imgTop).w(g.sheetW).h(g.sheetH)),
     );
 }
 
 // Biggest frame of the sprite at Office scale (shrunk only if taller or wider than the room allows), so the feet don't jump when sheets swap.
 function fit(meta) {
-  const s = scaleFor(meta.walk.fh);
+  const s = scaleFor(meta.walk.fh) * PARTY_ZOOM;
   const sheets = [meta.walk, meta.idle, meta.sleep];
   const w = Math.max(...sheets.map((x) => x.fw * s));
   const h = Math.max(...sheets.map((x) => x.fh * s));
@@ -109,6 +115,7 @@ export default class Party {
     this.arenaNames = {};
     this.tracker = new Tracker();
     this.tick = 0;
+    this.subWorking = false;
     this.frameTask = null;
     this.orderKey = null;
     this.moodsKey = JSON.stringify(shared(MOODS_KEY) ?? {});
@@ -162,7 +169,7 @@ export default class Party {
   // Only characters drawn walking need frames; never notifies, so render may call it.
   syncFrameTimer(cx) {
     const moods = Object.keys(this.chars).map((k) => this.tracker.moods[k]);
-    const on = shouldRunFrames(moods, shown() && !this.rail());
+    const on = shouldRunFrames(this.subWorking ? [...moods, "working"] : moods, shown() && !this.rail());
     if (on === Boolean(this.frameTask)) return on;
     if (on) this.frameTask = cx.timer.every(FRAME_MS, (cx) => this.frame(cx));
     else {
@@ -231,13 +238,17 @@ export default class Party {
     const tabs = new Map(spaces().flatMap((s) => s.tabs).map((tab) => [tab.id, tab]));
     const rail = this.rail();
     const walkers = new Set();
+    this.subWorking = false;
 
     const items = rows.map((r) => {
       const a = byAddr.get(r.address);
       const mood = moods[a.address];
       const meta = r.pokemon ? metaOf(a) : null;
       if (rail) return this.railRow(t, a, mood, meta);
-      if (r.depth === 1) return this.subRow(t, a, mood, meta, tabs.get(a.tab));
+      if (r.depth === 1) {
+        if (meta && mood === "working") this.subWorking = true;
+        return this.subRow(t, a, mood, meta, tabs.get(a.tab));
+      }
       if (meta) walkers.add(a.address);
       const arena = r.pokemon ? this.arenaOf(this.arenaName(a, ids[a.address]), now, cx) : null;
       return this.slot(t, a, mood, meta, arena, tabs.get(a.tab), now);
@@ -371,7 +382,7 @@ export default class Party {
           .min_w(0)
           .child(
             this.box(t, a, SUB_H, [
-              meta ? face(meta, SUB_FACE) : programIcon(t, a, 14),
+              meta ? face(meta, SUB_FACE, Infinity, mood, this.tick) : programIcon(t, a, 14),
               h_flex()
                 .flex_1()
                 .min_w(0)
@@ -398,7 +409,7 @@ export default class Party {
       .hover((s) => s.bg(t.hover))
       .when(Boolean(a.title), (el) => el.tooltip(a.title))
       .on_click(() => focusAgent(a))
-      .child(meta ? face(meta, FACE) : programIcon(t, a, 16))
+      .child(meta ? face(meta, FACE, Infinity, "waiting") : programIcon(t, a, 16))
       .child(div().size(7).flex_none().rounded_full().bg(moodColor(t, mood)));
   }
 

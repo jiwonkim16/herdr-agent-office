@@ -103,11 +103,23 @@ export const sheetRow = (rows, dir) => Math.min(SHEET_ROW[dir], rows - 1);
 export const frameCount = (anim, sheetW) =>
   Math.max(1, Math.min(anim.durations.length || 1, Math.floor(sheetW / anim.fw)));
 
-// Where to draw the idle sheet so the visible body (box = its bounds inside the frame, whole frame if unknown) fills a size×size square.
-export function faceLayout(sheet, row, box, size) {
-  const b = box ?? { x: 0, y: 0, w: sheet.fw, h: sheet.fh };
-  const k = size / Math.max(b.w, b.h);
-  return { w: b.w * k, h: b.h * k, left: -b.x * k, top: -(row * sheet.fh + b.y) * k, sheetW: sheet.w * k, sheetH: sheet.h * k };
+// One frame (sheet, row, col) inside a size×size face cell. The idle body (box = its bounds in the idle frame, whole frame if unknown)
+// is centered at `scale`, shrunk only if it would not fit the cell. Other sheets are bottom-aligned and centered on the idle frame, so frames don't jump.
+export function faceLayout(idle, box, sheet, row, col, size, scale) {
+  const b = box ?? { x: 0, y: 0, w: idle.fw, h: idle.fh };
+  const k = Math.min(scale, size / Math.max(b.w, b.h));
+  const ix = (size - b.w * k) / 2 - b.x * k;
+  const iy = (size - b.h * k) / 2 - b.y * k;
+  return {
+    left: ix + ((idle.fw - sheet.fw) * k) / 2,
+    top: iy + (idle.fh - sheet.fh) * k,
+    w: sheet.fw * k,
+    h: sheet.fh * k,
+    imgLeft: -col * sheet.fw * k,
+    imgTop: -row * sheet.fh * k,
+    sheetW: sheet.w * k,
+    sheetH: sheet.h * k,
+  };
 }
 
 export const cropOffset = (fw, fh, col, row, scale) => ({ left: -col * fw * scale, top: -row * fh * scale });

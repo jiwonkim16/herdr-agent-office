@@ -302,9 +302,19 @@ test("late failure result", () => {
   assert.equal(keepFailure(true, "done", "working"), false);
 });
 
-test("faceLayout: centers the visible body; whole frame when unknown", () => {
-  const sheet = { w: 320, h: 320, fw: 40, fh: 40 };
-  assert.deepEqual(faceLayout(sheet, 2, null, 40), { w: 40, h: 40, left: -0, top: -80, sheetW: 320, sheetH: 320 });
-  // body 20x10 at (10,5) in the frame → scaled so the long side is 40px
-  assert.deepEqual(faceLayout(sheet, 2, { x: 10, y: 5, w: 20, h: 10 }, 40), { w: 40, h: 20, left: -20, top: -170, sheetW: 640, sheetH: 640 });
+test("faceLayout: body centered in the cell; capped by scale; other sheets bottom-aligned", () => {
+  const idle = { w: 320, h: 320, fw: 40, fh: 40 };
+  const box = { x: 10, y: 5, w: 20, h: 10 };
+  // fills the long side (40/20 = 2×) when scale allows
+  const g = faceLayout(idle, box, idle, 2, 1, 40, Infinity);
+  assert.deepEqual([g.left, g.top, g.w, g.h, g.imgLeft, g.imgTop, g.sheetW], [-20, 0, 80, 80, -80, -160, 640]);
+  // scale cap: never bigger than 1.5×, body stays centered (20*1.5=30 wide in 40)
+  const c = faceLayout(idle, box, idle, 0, 0, 40, 1.5);
+  assert.equal(c.w, 60);
+  assert.equal(c.left + box.x * 1.5 + (box.w * 1.5) / 2, 20);
+  // a bigger walk frame shares the idle frame's bottom and center, so it does not jump
+  const walk = { w: 400, h: 400, fw: 50, fh: 50 };
+  const wl = faceLayout(idle, box, walk, 0, 0, 40, Infinity);
+  assert.equal(wl.top + wl.h, g.top + g.h);
+  assert.equal(wl.left + wl.w / 2, g.left + g.w / 2);
 });
