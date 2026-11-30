@@ -24,7 +24,8 @@ import { loadArena } from "./sprites.js";
 
 const HEADER_H = 30;
 const SLOT_H = 72;
-const SUB_H = 30;
+const SUB_H = 42;
+const SUB_FACE = 34;
 const ROOM = { x: 0, y: 0, w: 104, h: 62 };
 const ROOM_WALL = 14;
 // Fixed size, so computed once; divs are rebuilt each render.
@@ -370,7 +371,7 @@ export default class Party {
           .min_w(0)
           .child(
             this.box(t, a, SUB_H, [
-              meta ? face(meta, FACE - 4) : programIcon(t, a, 14),
+              meta ? face(meta, SUB_FACE) : programIcon(t, a, 14),
               h_flex()
                 .flex_1()
                 .min_w(0)
