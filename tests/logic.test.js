@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, planCells, assignCells, labelFor, bubbleFits, reach, cellFloor, bubbleBox, TAG_H, BUBBLE_H, MARK, nextFailCheck, keepFailure } from "../mods/agent-office/logic.js";
+import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, planCells, assignCells, labelFor, bubbleFits, reach, cellFloor, bubbleBox, TAG_H, BUBBLE_H, MARK, nextFailCheck, keepFailure } from "../mods/agent-office/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);
@@ -300,4 +300,11 @@ test("late failure result", () => {
   assert.equal(keepFailure(false, "done", "done"), false);
   assert.equal(keepFailure(true, "working", "done"), false);
   assert.equal(keepFailure(true, "done", "working"), false);
+});
+
+test("faceLayout: centers the visible body; whole frame when unknown", () => {
+  const sheet = { w: 320, h: 320, fw: 40, fh: 40 };
+  assert.deepEqual(faceLayout(sheet, 2, null, 40), { w: 40, h: 40, left: -0, top: -80, sheetW: 320, sheetH: 320 });
+  // body 20x10 at (10,5) in the frame → scaled so the long side is 40px
+  assert.deepEqual(faceLayout(sheet, 2, { x: 10, y: 5, w: 20, h: 10 }, 40), { w: 40, h: 20, left: -20, top: -170, sheetW: 640, sheetH: 640 });
 });

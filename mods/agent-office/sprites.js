@@ -1,7 +1,8 @@
 // Downloads one SpriteCollab sprite's sheets with curl, measures them with sips, caches under the app folder.
 import * as fs from "fs/promises";
 import { exec, appHome, readTextFile, checking } from "herdr";
-import { padDex, parseAnimData, resolveAnim, parseSipsSize, frameCount } from "./logic.js";
+import { opaqueBox } from "./png.js";
+import { padDex, parseAnimData, resolveAnim, parseSipsSize, frameCount, sheetRow } from "./logic.js";
 
 export const CACHE_REL = "data/agent-office";
 const BASE = "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite";
@@ -15,10 +16,26 @@ async function runCmd(command, args, timeout) {
 
 const download = (url, file) => runCmd("curl", ["-sSfL", "--retry", "2", "--connect-timeout", "10", "-o", file, url], 60000);
 
+// Bounds of the visible body in the idle frame the faces use (right-facing, first column), measured once; null if unreadable.
+async function measureFace(meta) {
+  try {
+    const s = meta.idle;
+    return opaqueBox(await fs.readFile(`${appHome()}/${s.path}`), { x: 0, y: sheetRow(s.rows, "right") * s.fh, w: s.fw, h: s.fh });
+  } catch {
+    return null;
+  }
+}
+
 async function readMeta(file) {
   try {
     const meta = JSON.parse((await readTextFile(file)) ?? "null");
-    return meta?.version === 1 ? meta : null;
+    if (meta?.version !== 1) return null;
+    // Sprites cached before faces were centered get their body bounds filled in once; without them faces use the whole frame.
+    if (!("face" in meta) && !checking()) {
+      meta.face = await measureFace(meta);
+      await fs.writeFile(file, JSON.stringify(meta));
+    }
+    return meta;
   } catch {
     return null;
   }
@@ -63,6 +80,7 @@ async function fetchSprite(id) {
   const sheets = {};
   for (const anim of [walk, idle, sleep]) sheets[anim.name] ??= await fetchSheet(anim, dex, dir);
   const meta = { version: 1, id, walk: sheets[walk.name], idle: sheets[idle.name], sleep: sheets[sleep.name] };
+  meta.face = await measureFace(meta);
   // Written last: its presence marks a complete download, so a broken one is retried next time.
   await fs.writeFile(metaFile, JSON.stringify(meta));
   return meta;

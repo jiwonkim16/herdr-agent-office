@@ -15,6 +15,7 @@ import {
   facing,
   sheetRow,
   cropOffset,
+  faceLayout,
   scaleFor,
 } from "./logic.js";
 import { partyRows, isRail, arenaFor, arenaRoom, onPlatform, moodColor, markOf } from "./party-logic.js";
@@ -71,11 +72,10 @@ function nameIcon(t, a) {
   return a.program.tint ? svg(icon).size(ICON).flex_none().text_color(t.foreground) : image(icon).w(ICON).h(ICON).flex_none();
 }
 
-// The idle sheet's first frame, fitted into a size×size square.
+// The idle sheet's first frame, its visible body (meta.face, when known) centered and fitted into a size×size square.
 export function face(meta, size) {
   const sheet = meta.idle;
-  const k = size / Math.max(sheet.fw, sheet.fh);
-  const off = cropOffset(sheet.fw, sheet.fh, 0, sheetRow(sheet.rows, "right"), k);
+  const g = faceLayout(sheet, sheetRow(sheet.rows, "right"), meta.face, size);
   return h_flex()
     .size(size)
     .flex_none()
@@ -85,9 +85,9 @@ export function face(meta, size) {
       div()
         .relative()
         .overflow_hidden()
-        .w(sheet.fw * k)
-        .h(sheet.fh * k)
-        .child(image(sheet.path).absolute().left(off.left).top(off.top).w(sheet.w * k).h(sheet.h * k)),
+        .w(g.w)
+        .h(g.h)
+        .child(image(sheet.path).absolute().left(g.left).top(g.top).w(g.sheetW).h(g.sheetH)),
     );
 }
 

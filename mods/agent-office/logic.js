@@ -103,6 +103,13 @@ export const sheetRow = (rows, dir) => Math.min(SHEET_ROW[dir], rows - 1);
 export const frameCount = (anim, sheetW) =>
   Math.max(1, Math.min(anim.durations.length || 1, Math.floor(sheetW / anim.fw)));
 
+// Where to draw the idle sheet so the visible body (box = its bounds inside the frame, whole frame if unknown) fills a size×size square.
+export function faceLayout(sheet, row, box, size) {
+  const b = box ?? { x: 0, y: 0, w: sheet.fw, h: sheet.fh };
+  const k = size / Math.max(b.w, b.h);
+  return { w: b.w * k, h: b.h * k, left: -b.x * k, top: -(row * sheet.fh + b.y) * k, sheetW: sheet.w * k, sheetH: sheet.h * k };
+}
+
 export const cropOffset = (fw, fh, col, row, scale) => ({ left: -col * fw * scale, top: -row * fh * scale });
 
 const parseLine = (line) => {
