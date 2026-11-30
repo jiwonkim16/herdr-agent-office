@@ -52,3 +52,16 @@ export function typePlan(text, maxMs = 1000, minStepMs = 30) {
 export const isRail = (width) => width < 120;
 
 export const menuRows = (spaces, currentId) => spaces.map((s) => ({ id: s.id, name: s.name, current: s.id === currentId }));
+
+// Cut text to about `lines` lines of `px` width (CJK glyphs count as full width), ending in … when cut.
+export function clipLines(text, px, lines = 2, charPx = 12) {
+  let budget = px * lines;
+  let out = "";
+  for (const ch of text) {
+    const w = ch.codePointAt(0) >= 0x2e80 ? charPx : charPx / 2;
+    if (budget < w + charPx) return `${out}…`;
+    budget -= w;
+    out += ch;
+  }
+  return out;
+}

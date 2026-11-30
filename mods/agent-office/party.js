@@ -60,7 +60,7 @@ function toggleSidebar() {
   run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
 }
 
-const focusAgent = (a) => (a.pane ? run("pane.focus", { pane: a.pane }) : run("agent.focus", { terminal: a.address }));
+export const focusAgent = (a) => (a.pane ? run("pane.focus", { pane: a.pane }) : run("agent.focus", { terminal: a.address }));
 
 // Biggest frame of the sprite at Office scale (shrunk only if taller or wider than the room allows), so the feet don't jump when sheets swap.
 function fit(meta) {

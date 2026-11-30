@@ -57,6 +57,19 @@ Only agents whose `app` is `claude-code` or `codex` are shown. One mood per agen
 - **Numbers**: block height 220px; sleep after 180000ms; sprite scale 1× up to a 64px Walk frame height, else 0.5×; Pokédex 1..151; 300 saved picks; sprite retry 60000ms; failure check every 20000ms or more per agent, one at a time; `tail -n 40`.
 - **No blinking**: `!`, `zZ` and the placeholder are static. `loop("opacity")` redraws the window about 30 times a second even when every agent rests, and cost about 8.5 points of Herdr CPU.
 
+## Agent Party layout
+
+`layouts/agent-party.json` is a second layout that reuses the `agent-office` mod through `props.role` (`office` default, `party`, `menu`, `dialogue`; one `View`, split into `office.js`, `party.js`, `menu.js`, `dialogue.js`, with pure logic in `logic.js` and `party-logic.js`). Its root look (colours, `DotGothic16`, backgrounds, pane frame) is copied from `agent-office.json`; `agent-office` itself is untouched.
+
+- **Sidebar** (268px): `brand` (workspace-chrome, 46px), `menu` block (`role: menu`, 132px fixed, about 5 rows then vertical scroll), `party` block (`role: party`, weight 1, scrolls), footer (workspace-chrome, 69px). **Work column**: `tabs`, `work-body` (main pane + Files/Changes), `dialogue` block (`role: dialogue`, 72px), `status`.
+- **Menu**: double-bordered box, title `MENU`, `+` = `space.new`, row click = `space.select {id}`, right-click = `openOverlay({ mod: "menu", kind: "popup", props: { tab: "space", target: { id } } })` (same call as the default spaces mod), colour dot from `shared("space.colors")` (same key and format as spaces, including its `MARK` palette). Rail (sidebar < 120px): first letter of the current space.
+- **Party**: one slot per agent (72px, double border, 104×62 room, name, state word, 6-cell mood bar that is decoration only); sub-agents sit under their parent in a 30px indented row; rail shows face and dot with `»`. It calls `setAgentOrder` with the on-screen order and writes `shared("agent-office.moods")` only when it changes.
+- **Dialogue**: the speaker is the focused agent, else the one with the largest `seq`; its line comes from `dialogueLine(agent, moods[address])`, clipped to two lines by `clipLines` (the mod cannot measure text). Typing runs only when the line string changes: `typePlan` gives `{steps, stepMs, perStep}` (at most 1000ms, 30ms steps), the timer is cancelled when done, when the window is hidden (the full line is shown), and on `close`. Click = focus that agent.
+- **Palette and keys**: `mod.json` palette entries `Agent Party로` / `Agent Office로` (`layout.switch {name}`). `cmd-shift-l` (`layout.switch` in `keys.json`, which is not edited) cycles through every layout; earlier notes called it `ctrl-shift-l`, which is wrong.
+- **Install**: add `layouts/agent-party.json` next to `agent-office.json`; the mod folder is the same one. Order: `mod.json`, then `rsync`, then the layout, then `herdr-app check`.
+- **Fewer features than the default sidebar**: no pin, no "Needs you" section, no elapsed time, no dragging spaces, no git branch / ahead-behind, no worktree grouping, no per-machine grouping; sub-agents running in the background without a pane do not appear in the party.
+- **CPU** (2026-11-30, two agents working, `top -l 31 -s 1 -pid <Herdr pid>`, 30 samples after dropping the first): `main` 5.6%, `agent-party` 7.8%, `agent-office` 11.8%. Terminal height: 4 rows fewer than `agent-office` (the 72px dialogue).
+
 ## Watch out
 
 - **Zoom**: `on_size_change` reports window pixels that already include `settings().zoom`. Measured in Herdr 0.1.18: zoom 1.1, sidebar 268px, block 220px → `{width: 295, height: 242}`. `gpui-kit.d.ts` and AGENTS.md call these "logical pixels", but the code must divide by `settings().zoom`. Without it the floor is 10% too large and characters stand outside the room.

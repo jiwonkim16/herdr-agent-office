@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { partyRows, speakerOf, dialogueLine, typePlan, isRail, menuRows } from "../mods/agent-office/party-logic.js";
+import { partyRows, speakerOf, dialogueLine, typePlan, isRail, menuRows, clipLines } from "../mods/agent-office/party-logic.js";
 
 const ag = (address, extra = {}) => ({ address, app: "claude-code", ...extra });
 const live = (address, parent) => ({ address, parent, state: "live" });
@@ -78,4 +78,10 @@ test("menuRows: marks current", () => {
     { id: "1", name: "a", current: false },
     { id: "2", name: "b", current: true },
   ]);
+});
+
+test("clipLines: short text kept, long text cut with …", () => {
+  assert.equal(clipLines("abc", 100), "abc");
+  const cut = clipLines("가".repeat(40), 100);
+  assert.ok(cut.endsWith("…") && cut.length < 40);
 });
