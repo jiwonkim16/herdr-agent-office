@@ -44,7 +44,7 @@ const FRAME_MS = 400;
 const DATA_MS = 5000;
 const STOP_MS = 150;
 const SELECTED = "#ffe08a";
-const MOODS_KEY = "agent-office.moods";
+const MOODS_KEY = "agent-party.moods";
 const EMPTY = "파티가 비어 있어요";
 const WORD = { working: "작업 중", blocked: "확인 필요", waiting: "입력 대기", failed: "실패", done: "완료", sleep: "휴면" };
 
@@ -164,7 +164,7 @@ export default class Party {
         this.arenas[name] = await loadArena(name);
       } catch (e) {
         const error = String(e?.message ?? e);
-        if (!s?.error) console.log(`agent-office: arena ${name} failed: ${error}`);
+        if (!s?.error) console.log(`agent-party: arena ${name} failed: ${error}`);
         this.arenas[name] = { error, at: Date.now() };
       }
       cx.notify();
@@ -321,7 +321,7 @@ export default class Party {
       .on_click(() => focusAgent(a))
       .when(Boolean(pickable && a.pane), (el) =>
         el.on_mouse_down("right", () =>
-          openOverlay({ mod: "agent-office", kind: "popup", width: PICKER_W, height: PICKER_H, props: { role: "picker", pane: a.pane, address: a.address } }),
+          openOverlay({ mod: "agent-party", kind: "popup", width: PICKER_W, height: PICKER_H, props: { role: "picker", pane: a.pane, address: a.address } }),
         ),
       )
       .child(

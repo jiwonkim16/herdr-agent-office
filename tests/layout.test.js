@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 
 const layout = JSON.parse(readFileSync(new URL("../layouts/agent-party.json", import.meta.url), "utf8"));
-const themeUrl = new URL("../themes/agent-office.json", import.meta.url);
+const themeUrl = new URL("../themes/agent-party.json", import.meta.url);
 const theme = existsSync(themeUrl) ? JSON.parse(readFileSync(themeUrl, "utf8")) : null;
 
 // 터미널 색: themes 파일이 있으면 그것, 없으면 레이아웃 root colors
@@ -36,8 +36,8 @@ test("layout look: terminal text is readable", () => {
 
 test("layout look: ui font ships with the mod", () => {
   assert.equal(layout.ui_font, "DotGothic16");
-  assert.ok(existsSync(new URL("../mods/agent-office/fonts/DotGothic16-Regular.ttf", import.meta.url)));
-  assert.ok(existsSync(new URL("../mods/agent-office/fonts/OFL.txt", import.meta.url)));
+  assert.ok(existsSync(new URL("../mods/agent-party/fonts/DotGothic16-Regular.ttf", import.meta.url)));
+  assert.ok(existsSync(new URL("../mods/agent-party/fonts/OFL.txt", import.meta.url)));
 });
 
 const nodes = [];

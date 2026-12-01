@@ -32,8 +32,8 @@ export default class Picker {
     const { pane, overlay } = props();
     if (checking()) return;
     if (id != null) {
-      const sh = shared("agent-office") ?? {};
-      setShared("agent-office", { ...sh, panes: pickPokemon(sh.panes ?? {}, pane, id) });
+      const sh = shared("agent-party") ?? {};
+      setShared("agent-party", { ...sh, panes: pickPokemon(sh.panes ?? {}, pane, id) });
     }
     closeOverlay(overlay);
   }
@@ -44,7 +44,7 @@ export default class Picker {
     const { pane, address } = props();
     const now = Date.now();
     // Not tracker.assign: it drops failed sprites no agent uses, which would retry grid sprites on every redraw. The party saves new picks.
-    const saved = shared("agent-office")?.panes ?? {};
+    const saved = shared("agent-party")?.panes ?? {};
     const { ids } = assignPokemon(agents().filter(isOfficeAgent), saved);
     // The agent may have left meanwhile: its saved pick still names the current one.
     const current = ids[address] ?? saved[pane];

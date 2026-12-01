@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { transcriptFacts, dialogueInfo } from "../mods/agent-office/transcript.js";
+import { transcriptFacts, dialogueInfo } from "../mods/agent-party/transcript.js";
 
 // Synthetic records shaped like Claude Code's jsonl (one content block per assistant record).
 const J = (o) => JSON.stringify(o);

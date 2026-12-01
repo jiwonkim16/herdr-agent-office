@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, cleanTitle, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, facingRow, isMoving, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, cellFloor, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows, downloadsToStart, holdSprite } from "../mods/agent-office/logic.js";
+import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, cleanTitle, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, facingRow, isMoving, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, cellFloor, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows, downloadsToStart, holdSprite } from "../mods/agent-party/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);

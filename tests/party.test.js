@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { FIRST_TYPE } from "../mods/agent-office/types.js";
-import { partyRows, speakerOf, dialogueLine, dialogueParts, typePlan, isRail, menuRows, spaceMarks, markOf, clipLines, moodColor, ARENAS, arenaFor, arenaRoom, onPlatform } from "../mods/agent-office/party-logic.js";
+import { FIRST_TYPE } from "../mods/agent-party/types.js";
+import { partyRows, speakerOf, dialogueLine, dialogueParts, typePlan, isRail, menuRows, spaceMarks, markOf, clipLines, moodColor, ARENAS, arenaFor, arenaRoom, onPlatform } from "../mods/agent-party/party-logic.js";
 
 const ag = (address, extra = {}) => ({ address, app: "claude-code", ...extra });
 const live = (address, parent) => ({ address, parent, state: "live" });

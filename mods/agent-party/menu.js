@@ -9,7 +9,7 @@ const HEADER_H = 24;
 const ROW_H = 22;
 const GOLD = "#e0b44c";
 const SELECTED = "#ffe08a";
-const MOODS_KEY = "agent-office.moods";
+const MOODS_KEY = "agent-party.moods";
 
 export default class Menu {
   init() {

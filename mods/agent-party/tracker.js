@@ -57,9 +57,9 @@ export class Tracker {
   // Sprite ids per address, from the shared picks (new picks are saved there).
   // A failed sprite nobody shows any more would make timer ② redraw every 5 s for its retry.
   assign(list) {
-    const saved = shared("agent-office")?.panes ?? {};
+    const saved = shared("agent-party")?.panes ?? {};
     const { ids, fresh } = assignPokemon(list, saved);
-    if (!checking() && Object.keys(fresh).length) setShared("agent-office", { panes: prunePicks({ ...saved, ...fresh }) });
+    if (!checking() && Object.keys(fresh).length) setShared("agent-party", { panes: prunePicks({ ...saved, ...fresh }) });
     const used = new Set(Object.values(ids).map(String));
     for (const id of Object.keys(this.sprites)) if (this.sprites[id]?.error && !used.has(id)) delete this.sprites[id];
     return ids;
@@ -99,7 +99,7 @@ export class Tracker {
         this.sprites[id] = await loadSprite(id);
       } catch (e) {
         const error = String(e?.message ?? e);
-        if (!s?.error) console.log(`agent-office: sprite ${id} failed: ${error}`);
+        if (!s?.error) console.log(`agent-party: sprite ${id} failed: ${error}`);
         this.sprites[id] = { error, at: Date.now() };
       }
       cx.notify();

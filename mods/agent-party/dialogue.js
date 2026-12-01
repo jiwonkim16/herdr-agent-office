@@ -13,8 +13,8 @@ import { Tracker } from "./tracker.js";
 
 const GOLD = "#e0b44c";
 const SELECTED = "#ffe08a";
-const MOODS_KEY = "agent-office.moods";
-export const PRIVATE_KEY = "agent-office.dialogue.private";
+const MOODS_KEY = "agent-party.moods";
+export const PRIVATE_KEY = "agent-party.dialogue.private";
 const READ_MS = 20000;
 // Block is 72px: root PAD + box border/padding (3) + inner border (1) + PY around a 50px row (16px name + 2 × 17px body).
 const PAD = 4;

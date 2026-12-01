@@ -6,13 +6,13 @@ A layout and mod for [Herdr.app](https://herdr.dev) 0.1.18 (macOS only) that tur
 
 > **Unofficial fan mod.** Pokémon names and characters are trademarks and works of Nintendo, Creatures Inc. and GAME FREAK inc. This repository is not affiliated with them.
 
-**Install:** ask an agent running inside Herdr: `add the Herdr layout at https://github.com/jiwonkim16/herdr-agent-office`. To install by hand, copy `mods/agent-office/mod.json` to `~/.config/herdr-app/mods/agent-office/` first, then the rest of `mods/agent-office/`, then `layouts/agent-party.json` to `~/.config/herdr-app/layouts/`. Run `herdr-app check ~/.config/herdr-app/mods/agent-office`, then `herdr-app do layout.switch '{"name":"agent-party"}'`.
+**Install:** ask an agent running inside Herdr: `add the Herdr layout at https://github.com/jiwonkim16/herdr-agent-office`. To install by hand, copy `mods/agent-party/mod.json` to `~/.config/herdr-app/mods/agent-party/` first, then the rest of `mods/agent-party/`, then `layouts/agent-party.json` to `~/.config/herdr-app/layouts/`. Run `herdr-app check ~/.config/herdr-app/mods/agent-party`, then `herdr-app do layout.switch '{"name":"agent-party"}'`.
 
-**Remove:** switch back with `herdr-app do layout.switch '{"name":"main"}'`, then delete `~/.config/herdr-app/mods/agent-office/`, `~/.config/herdr-app/layouts/agent-party.json`, `~/.config/herdr-app/data/agent-office/`, and the `agent-office` key in `~/.config/herdr-app/shared.json`.
+**Remove:** switch back with `herdr-app do layout.switch '{"name":"main"}'`, then delete `~/.config/herdr-app/mods/agent-party/`, `~/.config/herdr-app/layouts/agent-party.json`, `~/.config/herdr-app/data/agent-party/`, and the `agent-party` key in `~/.config/herdr-app/shared.json`.
 
 **What it does on your machine:**
 
-- **Network:** downloads Pokémon sprites from PMD SpriteCollab and battle backgrounds from PokeRogue assets (`raw.githubusercontent.com`, pinned commits) on first use, and caches them in `~/.config/herdr-app/data/agent-office/`.
+- **Network:** downloads Pokémon sprites from PMD SpriteCollab and battle backgrounds from PokeRogue assets (`raw.githubusercontent.com`, pinned commits) on first use, and caches them in `~/.config/herdr-app/data/agent-party/`.
 - **Programs it runs:** `curl`, `sips`, `find`, `tail`, `hc`.
 - **Reads outside the app folder:** the end of Claude Code transcripts under `~/.claude/projects/` and `~/.claude/sessions/<pid>.json`. These are used to show failures and dialogue text on screen only. Nothing is sent anywhere. The palette command `대사 창: 대화 내용 숨기기` hides the conversation text before screen sharing.
 
@@ -73,17 +73,17 @@ add the Herdr layout at https://github.com/jiwonkim16/herdr-agent-office
 
 ### 직접 설치
 
-1. 이 저장소의 `layouts/agent-party.json`을 `~/.config/herdr-app/layouts/`에, `mods/agent-office/` 폴더를 `~/.config/herdr-app/mods/`에 복사합니다. 이름이 이미 있으면 덮어쓰지 말고 이름을 바꿉니다(레이아웃 파일의 `mod` 이름도 함께). 모드 폴더 이름과 공유 상태 키가 `agent-office`인 것은 그대로입니다.
+1. 이 저장소의 `layouts/agent-party.json`을 `~/.config/herdr-app/layouts/`에, `mods/agent-party/` 폴더를 `~/.config/herdr-app/mods/`에 복사합니다. 이름이 이미 있으면 덮어쓰지 말고 이름을 바꿉니다(레이아웃 파일의 `mod` 이름도 함께). 모드 폴더 이름과 공유 상태 키가 `agent-party`인 것은 그대로입니다.
    - 모드 폴더를 만들 때는 `mod.json`을 먼저 복사하고 나머지를 복사합니다. Herdr는 처음 보는 모드 폴더를 보이는 레이아웃에 붙이는데, `mod.json`(`{ "place": "none" }`)이 있어야 붙지 않습니다.
    ```bash
-   mkdir -p ~/.config/herdr-app/mods/agent-office
-   cp mods/agent-office/mod.json ~/.config/herdr-app/mods/agent-office/mod.json
-   rsync -a mods/agent-office/ ~/.config/herdr-app/mods/agent-office/
+   mkdir -p ~/.config/herdr-app/mods/agent-party
+   cp mods/agent-party/mod.json ~/.config/herdr-app/mods/agent-party/mod.json
+   rsync -a mods/agent-party/ ~/.config/herdr-app/mods/agent-party/
    cp layouts/agent-party.json ~/.config/herdr-app/layouts/agent-party.json
    ```
 2. 모드를 검사합니다.
    ```bash
-   herdr-app check ~/.config/herdr-app/mods/agent-office
+   herdr-app check ~/.config/herdr-app/mods/agent-party
    ```
 3. 레이아웃을 켭니다. 명령 팔레트의 `Agent Party로` 항목, `cmd-shift-l`(레이아웃 순환), 또는 아래 명령입니다.
    ```bash
@@ -131,7 +131,7 @@ herdr-app do layout.switch '{"name":"main"}'
 - 2쪽: `▼`를 누르면 `받은 요청: <마지막 사용자 메시지 첫 줄>`, 다시 누르면 1쪽. 자동으로 넘기지 않고, 화자가 바뀌면 1쪽으로 돌아갑니다.
 - 읽는 때: 화자나 상태가 바뀔 때, 그리고 창이 보이고 화자가 작업 중·확인 필요일 때 20초마다(경과 시간도 이때 갱신). 화자 한 명만 읽고, 동시에 두 번 읽지 않습니다.
 - Codex·기타 에이전트, 기록을 못 읽은 경우: 1줄은 원래 문구(`다 했어요 — <제목>` 등), 2줄은 경과·브랜치만.
-- 숨김 모드: 명령 팔레트 `대사 창: 대화 내용 숨기기` / `대사 창: 대화 내용 보이기`(공유 키 `agent-office.dialogue.private`, `herdr-app do agent-office.dialogue-hide` / `agent-office.dialogue-show`로도 가능). 숨기면 1줄은 원래 문구, 2줄은 경과·할 일 수·브랜치만, 2쪽은 비웁니다. 팔레트 항목은 이 mod가 보이는 레이아웃에서만 동작합니다.
+- 숨김 모드: 명령 팔레트 `대사 창: 대화 내용 숨기기` / `대사 창: 대화 내용 보이기`(공유 키 `agent-party.dialogue.private`, `herdr-app do agent-party.dialogue-hide` / `agent-party.dialogue-show`로도 가능). 숨기면 1줄은 원래 문구, 2줄은 경과·할 일 수·브랜치만, 2쪽은 비웁니다. 팔레트 항목은 이 mod가 보이는 레이아웃에서만 동작합니다.
 - 개인정보: 대화 원문은 메모리에서 화면에만 쓰고 파일·공유 상태에 저장하지 않습니다(공유 상태에는 숨김 설정만). 다만 화면에 명령·파일 이름·요청 문장이 그대로 보이므로 화면 공유·녹화 전에는 숨김 모드를 켜세요. 숨김 모드에서도 터미널 제목은 그대로 보입니다.
 
 ## 기본 사이드바와 달라지는 점
@@ -156,15 +156,15 @@ herdr-app do layout.switch '{"name":"main"}'
 
 | 지울 것 | 내용 |
 |---|---|
-| `~/.config/herdr-app/mods/agent-office/` | 모드 코드·글꼴·배경 그림 |
-| `~/.config/herdr-app/shared.json`의 `agent-office` 항목 | 포켓몬 배정(지우지 않아도 동작에 영향 없음) |
+| `~/.config/herdr-app/mods/agent-party/` | 모드 코드·글꼴·배경 그림 |
+| `~/.config/herdr-app/shared.json`의 `agent-party` 항목 | 포켓몬 배정(지우지 않아도 동작에 영향 없음) |
 | `~/.config/herdr-app/layouts/agent-party.json` | 레이아웃(남기면 깨진 레이아웃이 `cmd-shift-l` 순환에 남음) |
-| `~/.config/herdr-app/shared.json`의 `agent-office.moods` | 파티의 상태 기록(`agent-office` 항목 안) |
-| `~/.config/herdr-app/data/agent-office/` | 내려받은 그림 캐시(포켓몬 `sprites/`, 배틀 장소 `arenas/`)와 모드 저장소(`store.json`: 크기·타이머 기록) |
+| `~/.config/herdr-app/shared.json`의 `agent-party.moods` | 파티의 상태 기록(`agent-party` 항목 안) |
+| `~/.config/herdr-app/data/agent-party/` | 내려받은 그림 캐시(포켓몬 `sprites/`, 배틀 장소 `arenas/`)와 모드 저장소(`store.json`: 크기·타이머 기록) |
 
-예전에 Agent Office 레이아웃을 설치했다면 `~/.config/herdr-app/layouts/agent-office.json`이 남아 있을 수 있으니 이것도 지웁니다(이 저장소에서 Agent Office 레이아웃은 없어졌습니다).
+2026-12-02 이전에 설치했다면 예전 이름(`agent-office`)으로 된 것이 남아 있을 수 있으니 함께 지웁니다: `~/.config/herdr-app/mods/agent-office/`, `~/.config/herdr-app/data/agent-office/`, `shared.json`의 `agent-office` 항목, 그리고 Agent Office 레이아웃을 썼다면 `~/.config/herdr-app/layouts/agent-office.json`(이 저장소에서 Agent Office 레이아웃은 없어졌고, 모드 이름은 2026-12-02에 `agent-party`로 바뀌었습니다).
 
-배틀 장소 그림만 지우려면 `~/.config/herdr-app/data/agent-office/arenas/`를 지웁니다(다시 필요하면 또 내려받습니다). 이 모드의 그림 캐시는 `data/agent-office/` 아래에 있고 `mods/agent-office/.cache`는 쓰지 않습니다. 그래도 `mods/agent-office/` 폴더를 지우면 함께 사라집니다.
+배틀 장소 그림만 지우려면 `~/.config/herdr-app/data/agent-party/arenas/`를 지웁니다(다시 필요하면 또 내려받습니다). 이 모드의 그림 캐시는 `data/agent-party/` 아래에 있고 `mods/agent-party/.cache`는 쓰지 않습니다. 그래도 `mods/agent-party/` 폴더를 지우면 함께 사라집니다.
 
 ## 이 모드가 하는 일 (설치 전 확인)
 
@@ -173,7 +173,7 @@ herdr-app do layout.switch '{"name":"main"}'
 | 네트워크 | `raw.githubusercontent.com`에서 두 곳만 접속합니다. ① PMD SpriteCollab(`PMDCollab/SpriteCollab`)의 포켓몬 그림(`AnimData.xml`, `Walk/Idle/Sleep-Anim.png`, 고정 커밋 `167d284a0b3a747110fe955b5eadf06568d73974`), ② PokeRogue 그림 저장소(`pagefaultgames/pokerogue-assets`, 고정 커밋)의 배틀 장소 그림(`images/arenas/<장소>_bg.png`·`<장소>_b.png`, 장소당 2장). 둘 다 처음 필요할 때 내려받아 캐시합니다 |
 | 실행하는 프로그램 | `curl`(그림 다운로드), `sips`(그림 크기 측정, macOS 기본), `find`·`tail`(Claude 대화 기록 찾기·끝부분 읽기), `hc`(herdr-core, Claude 프로세스 번호 조회) |
 | 앱 폴더 밖 읽기 | `~/.claude/sessions/<pid>.json`(세션 ID), `~/.claude/projects/` 아래 `<세션ID>.jsonl`의 끝부분(최대 256KB). 실패 확인은 40줄에서 필요한 필드(오류 표시 여부, 중단 표시, 종료 사유(거절·출력 한도))만 봅니다. 대사 창은 별도로 120줄을 읽어 화면에만 쓰고 외부로 보내지 않습니다(대사 창 정보 절 참조) |
-| 앱 폴더 안 쓰기 | `~/.config/herdr-app/data/agent-office/`(그림 캐시 `sprites/`·`arenas/`), Herdr 모드 저장소(`store.json`) |
+| 앱 폴더 안 쓰기 | `~/.config/herdr-app/data/agent-party/`(그림 캐시 `sprites/`·`arenas/`), Herdr 모드 저장소(`store.json`) |
 
 - Claude 실패 확인은 에이전트가 작업 중이 아닐 때만, 에이전트당 20초 이상 간격으로 한 번에 하나씩 합니다.
 - Herdr 기본 모드·`AGENTS.md`·`*.d.ts`, 사용자의 `layouts/main.json`·`keys.json`은 고치지 않습니다.
@@ -183,18 +183,18 @@ herdr-app do layout.switch '{"name":"main"}'
 레이아웃 파일(색: 레이아웃 `colors`, 터미널 16색 포함)과 mod 폴더(글꼴·배경 그림)에 들어 있어 `themes/` 폴더는 필요 없습니다. Herdr의 테마 선택기로 기반 테마를 바꿔도 이 레이아웃의 `colors`는 남아 두 테마가 섞인 화면이 될 수 있습니다(확인하지 않음, 미확인). 원래 모습으로 돌아가려면 `main` 레이아웃으로 바꾸세요.
 
 - 색: 남색 바탕(`#1f2742`·`#161c30`·`#141a2c`)에 금색 강조(`#f2c75c`). 시스템이 라이트 모드여도 레이아웃이 고정 다크 테마(`graphite` 기반)를 씁니다.
-- 글꼴: UI 글꼴은 DotGothic16(SIL OFL 1.1, `mods/agent-office/fonts/`에 라이선스와 함께 포함). 터미널 글꼴은 바꾸지 않습니다.
-- 배경: 사이드바와 작업 영역에 직접 만든 별 무늬 이미지(`mods/agent-office/art/stars*.png`). 목록 블록이 칠하는 `chrome`·`canvas` 색을 반투명(알파 `a0`)으로 두어 별이 은은하게 비칩니다(`window_blur`는 꺼 두어 바탕화면은 비치지 않습니다). 터미널 바탕은 불투명입니다. 이미지는 `cover`로 늘어나므로 해상도를 크게(사이드바용 540×1800, 작업 영역용 3200×1800) 만들었습니다.
+- 글꼴: UI 글꼴은 DotGothic16(SIL OFL 1.1, `mods/agent-party/fonts/`에 라이선스와 함께 포함). 터미널 글꼴은 바꾸지 않습니다.
+- 배경: 사이드바와 작업 영역에 직접 만든 별 무늬 이미지(`mods/agent-party/art/stars*.png`). 목록 블록이 칠하는 `chrome`·`canvas` 색을 반투명(알파 `a0`)으로 두어 별이 은은하게 비칩니다(`window_blur`는 꺼 두어 바탕화면은 비치지 않습니다). 터미널 바탕은 불투명입니다. 이미지는 `cover`로 늘어나므로 해상도를 크게(사이드바용 540×1800, 작업 영역용 3200×1800) 만들었습니다.
 - pane 테두리: 금색 2px(`#e0b44c`), 선택된 pane은 밝은 금색(`#ffe08a`), 둥글기 6px, pane 사이 10px.
 
 ## 출처와 라이선스
 
-- 코드: MIT ([LICENSE](LICENSE)). 아래 글꼴(`mods/agent-office/fonts/`)에는 적용되지 않습니다. 일부 함수는 `mathieucroset/herdr-pokemon-agents`(MIT)에서 옮겼고 해당 함수에 출처 주석이 있습니다.
+- 코드: MIT ([LICENSE](LICENSE)). 아래 글꼴(`mods/agent-party/fonts/`)에는 적용되지 않습니다. 일부 함수는 `mathieucroset/herdr-pokemon-agents`(MIT)에서 옮겼고 해당 함수에 출처 주석이 있습니다.
 - 그림: **PMD SpriteCollab**(`PMDCollab/SpriteCollab`, 고정 커밋 `167d284a0b3a747110fe955b5eadf06568d73974`)의 팬 제작물이며 CC BY-NC 4.0(비상업, 출처 표시) 조건입니다. 그림별 제작자는 그 저장소에서 확인합니다. 이 저장소에는 포켓몬 그림(PNG·GIF)을 넣지 않고, 모드가 실행될 때 내려받습니다. 이 방식은 그림 배포 위험을 줄일 뿐 없애지 못합니다. 예외로 `preview.png`는 실제 사이드바 화면 캡처라 포켓몬 그림이 들어 있습니다(2026-12-01 결정).
-- 배틀 장소 그림: **PokeRogue**(`pagefaultgames/pokerogue-assets`) 고정 커밋 `b7ce1013491141864da412fa733d5ac585b5d453`의 `images/arenas/`. 배경 저작자 Squip(유료 의뢰)·Someonealive-QN·redactedinlight(PokeRogue `CREDITS.md`의 "Backgrounds"), `rockycoast`(배경·발판)는 Vari(pokerogue-assets `images/REUSE.toml`). 라이선스 **CC BY-NC-SA 4.0**(비상업, 출처 표시, 동일 조건 변경 허락). 이 저장소에 넣지 않고 실행할 때 `~/.config/herdr-app/data/agent-office/arenas/`로 내려받으며, 파일은 고치지 않고 화면에서 잘라 보여 주기만 합니다. 회사 업무 사용이 비상업 조건에 맞는지는 아래 SpriteCollab과 같이 판단하지 않았습니다.
-- 타입 데이터(`mods/agent-office/types.js`, 도감 1~151번의 첫 번째 타입): PokeAPI(`PokeAPI/pokeapi`) `data/v2/csv/pokemon_types.csv`(slot 1)·`types.csv`, 커밋 `de6760be38b60a3024f1d9054330ff265f0dc619`(2026-11-30). 현재 PokeAPI 기준이라 삐삐·픽시는 페어리 타입입니다. 사실 데이터이며 게임 자산에 대한 권리를 보증하지 않습니다.
-- 글꼴: DotGothic16, SIL OFL 1.1. `Copyright 2020 The DotGothic16 Project Authors (https://github.com/fontworks-fonts/DotGothic16)` (`mods/agent-office/fonts/OFL.txt`). MIT 적용 대상이 아닙니다.
-- 별 배경 그림(`mods/agent-office/art/stars*.png`): 직접 제작, MIT.
+- 배틀 장소 그림: **PokeRogue**(`pagefaultgames/pokerogue-assets`) 고정 커밋 `b7ce1013491141864da412fa733d5ac585b5d453`의 `images/arenas/`. 배경 저작자 Squip(유료 의뢰)·Someonealive-QN·redactedinlight(PokeRogue `CREDITS.md`의 "Backgrounds"), `rockycoast`(배경·발판)는 Vari(pokerogue-assets `images/REUSE.toml`). 라이선스 **CC BY-NC-SA 4.0**(비상업, 출처 표시, 동일 조건 변경 허락). 이 저장소에 넣지 않고 실행할 때 `~/.config/herdr-app/data/agent-party/arenas/`로 내려받으며, 파일은 고치지 않고 화면에서 잘라 보여 주기만 합니다. 회사 업무 사용이 비상업 조건에 맞는지는 아래 SpriteCollab과 같이 판단하지 않았습니다.
+- 타입 데이터(`mods/agent-party/types.js`, 도감 1~151번의 첫 번째 타입): PokeAPI(`PokeAPI/pokeapi`) `data/v2/csv/pokemon_types.csv`(slot 1)·`types.csv`, 커밋 `de6760be38b60a3024f1d9054330ff265f0dc619`(2026-11-30). 현재 PokeAPI 기준이라 삐삐·픽시는 페어리 타입입니다. 사실 데이터이며 게임 자산에 대한 권리를 보증하지 않습니다.
+- 글꼴: DotGothic16, SIL OFL 1.1. `Copyright 2020 The DotGothic16 Project Authors (https://github.com/fontworks-fonts/DotGothic16)` (`mods/agent-party/fonts/OFL.txt`). MIT 적용 대상이 아닙니다.
+- 별 배경 그림(`mods/agent-party/art/stars*.png`): 직접 제작, MIT.
 - Pokémon 이름·캐릭터는 Nintendo·Creatures Inc.·GAME FREAK inc.의 상표·저작물입니다. 이 모드는 비공식 팬 작품입니다.
 - **회사 업무에서 쓰는 것이 CC BY-NC 4.0·CC BY-NC-SA 4.0의 비상업 조건에 맞는지는 판단하지 않았습니다. 팀에 공유하기 전에 저장소 소유자가 직접 판단해야 합니다.**
 

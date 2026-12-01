@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { deflateSync } from "node:zlib";
-import { opaqueBox } from "../mods/agent-office/png.js";
+import { opaqueBox } from "../mods/agent-party/png.js";
 
 // 8×4 RGBA PNG, filter 0, one opaque pixel run at x 2..4, y 1..2 (CRCs are not checked).
 function png(w, h, on) {

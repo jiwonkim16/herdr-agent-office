@@ -4,7 +4,7 @@ import { exec, appHome, readTextFile, checking } from "herdr";
 import { opaqueBox } from "./png.js";
 import { padDex, parseAnimData, resolveAnim, parseSipsSize, frameCount, facingRow } from "./logic.js";
 
-export const CACHE_REL = "data/agent-office";
+export const CACHE_REL = "data/agent-party";
 const BASE = "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/167d284a0b3a747110fe955b5eadf06568d73974/sprite";
 
 // exec resolves with a nonzero code on failure (it rejects only when the program can't start).

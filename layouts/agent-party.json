@@ -21,7 +21,7 @@
           "id": "menu",
           "type": "block",
           "content": {
-            "mod": "agent-office",
+            "mod": "agent-party",
             "props": {
               "role": "menu"
             }
@@ -34,7 +34,7 @@
           "id": "party",
           "type": "block",
           "content": {
-            "mod": "agent-office",
+            "mod": "agent-party",
             "props": {
               "role": "party"
             }
@@ -63,7 +63,7 @@
       "min": 44,
       "max": 480,
       "background": {
-        "image": "mods/agent-office/art/stars.png",
+        "image": "mods/agent-party/art/stars.png",
         "fit": "cover"
       },
       "resizable": false
@@ -153,7 +153,7 @@
           "padding": 8,
           "gap": 8,
           "background": {
-            "image": "mods/agent-office/art/stars-canvas.png",
+            "image": "mods/agent-party/art/stars-canvas.png",
             "fit": "cover"
           }
         },
@@ -161,7 +161,7 @@
           "id": "dialogue",
           "type": "block",
           "content": {
-            "mod": "agent-office",
+            "mod": "agent-party",
             "props": {
               "role": "dialogue"
             }

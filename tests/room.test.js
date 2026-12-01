@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { slotRoomRects } from "../mods/agent-office/room.js";
+import { slotRoomRects } from "../mods/agent-party/room.js";
 
 test("slot room: wall band and floor tiles inside the room, at most 30 rects", () => {
   const rects = slotRoomRects(104, 62);
