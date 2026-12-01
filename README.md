@@ -1,5 +1,29 @@
 # Herdr Agent Party
 
+## English summary
+
+A layout and mod for [Herdr.app](https://herdr.dev) 0.1.18 (macOS only) that turns the sidebar into a game-menu screen. Every Claude Code and Codex agent running in Herdr becomes a Pokémon (Pokédex 1–151) in a party slot, and a dialogue box under the work area shows what the current agent is doing. The rest of this README is in Korean; [RECIPE.md](RECIPE.md) (English) describes how it works in full.
+
+> **Unofficial fan mod.** Pokémon names and characters are trademarks and works of Nintendo, Creatures Inc. and GAME FREAK inc. This repository is not affiliated with them.
+
+**Install:** ask an agent running inside Herdr: `add the Herdr layout at https://github.com/jiwonkim16/herdr-agent-office`. To install by hand, copy `mods/agent-office/mod.json` to `~/.config/herdr-app/mods/agent-office/` first, then the rest of `mods/agent-office/`, then `layouts/agent-party.json` to `~/.config/herdr-app/layouts/`. Run `herdr-app check ~/.config/herdr-app/mods/agent-office`, then `herdr-app do layout.switch '{"name":"agent-party"}'`.
+
+**Remove:** switch back with `herdr-app do layout.switch '{"name":"main"}'`, then delete `~/.config/herdr-app/mods/agent-office/`, `~/.config/herdr-app/layouts/agent-party.json`, `~/.config/herdr-app/data/agent-office/`, and the `agent-office` key in `~/.config/herdr-app/shared.json`.
+
+**What it does on your machine:**
+
+- **Network:** downloads Pokémon sprites from PMD SpriteCollab and battle backgrounds from PokeRogue assets (`raw.githubusercontent.com`, pinned commits) on first use, and caches them in `~/.config/herdr-app/data/agent-office/`.
+- **Programs it runs:** `curl`, `sips`, `find`, `tail`, `hc`.
+- **Reads outside the app folder:** the end of Claude Code transcripts under `~/.claude/projects/` and `~/.claude/sessions/<pid>.json`. These are used to show failures and dialogue text on screen only. Nothing is sent anywhere. The palette command `대사 창: 대화 내용 숨기기` hides the conversation text before screen sharing.
+
+**Licenses:**
+
+- Code: MIT ([LICENSE](LICENSE)).
+- Font: DotGothic16, SIL OFL 1.1.
+- Sprites: CC BY-NC 4.0. Battle backgrounds: CC BY-NC-SA 4.0. Neither is included in this repository; both are downloaded at run time. `preview.png` is a screenshot that contains sprites.
+
+---
+
 - 대상 독자: Herdr.app 사용자(설치·제거·고지 확인), 저장소를 공유받는 팀원
 - 용도: 무엇을 하는 모드인지, 설치·제거 방법, 모드가 하는 일 고지, 출처와 라이선스
 - 처음부터 다시 만드는 설명은 [RECIPE.md](RECIPE.md)에 있다.
