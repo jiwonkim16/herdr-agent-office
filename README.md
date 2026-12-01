@@ -33,7 +33,7 @@ Herdr.app 사이드바를 게임 메뉴 화면처럼 바꾸는 레이아웃(`lay
 - Codex는 실패(`✗`)를 판단하지 않습니다. Codex 대화 기록은 터미널 pane과 정확히 짝지을 방법이 없기 때문입니다(기록 파일을 TUI가 아니라 공용 데몬이 엽니다).
 - Codex 프로그램 아이콘은 아직 실제로 확인하지 않았습니다(Codex 로그인 필요, 미확인).
 
-미리보기 이미지는 준비 중입니다(포켓몬 없는 화면으로 다시 찍을 예정).
+![Agent Party](preview.png)
 
 ## 설치
 
@@ -42,10 +42,10 @@ Herdr.app 사이드바를 게임 메뉴 화면처럼 바꾸는 레이아웃(`lay
 Herdr 안의 에이전트에게 요청합니다.
 
 ```
-add the Herdr layout at <저장소 주소>
+add the Herdr layout at https://github.com/jiwonkim16/herdr-agent-office
 ```
 
-에이전트는 `~/.config/herdr-app/AGENTS.md`의 "Layouts and mods other people made" 절차(파일을 읽고, 네트워크·프로그램 실행·앱 폴더 밖 읽기를 알리고, 복사한 뒤 `herdr-app check`)를 따릅니다. `<저장소 주소>`는 저장소를 공개할 때 정해집니다.
+에이전트는 `~/.config/herdr-app/AGENTS.md`의 "Layouts and mods other people made" 절차(파일을 읽고, 네트워크·프로그램 실행·앱 폴더 밖 읽기를 알리고, 복사한 뒤 `herdr-app check`)를 따릅니다.
 
 ### 직접 설치
 
@@ -166,7 +166,7 @@ herdr-app do layout.switch '{"name":"main"}'
 ## 출처와 라이선스
 
 - 코드: MIT ([LICENSE](LICENSE)). 아래 글꼴(`mods/agent-office/fonts/`)에는 적용되지 않습니다. 일부 함수는 `mathieucroset/herdr-pokemon-agents`(MIT)에서 옮겼고 해당 함수에 출처 주석이 있습니다.
-- 그림: **PMD SpriteCollab**(`PMDCollab/SpriteCollab`, 고정 커밋 `167d284a0b3a747110fe955b5eadf06568d73974`)의 팬 제작물이며 CC BY-NC 4.0(비상업, 출처 표시) 조건입니다. 그림별 제작자는 그 저장소에서 확인합니다. 이 저장소에는 포켓몬 그림(PNG·GIF)을 넣지 않고, 모드가 실행될 때 내려받습니다. 이 방식은 그림 배포 위험을 줄일 뿐 없애지 못합니다. `preview.png`를 넣는다면 포켓몬 없는 화면만 넣습니다.
+- 그림: **PMD SpriteCollab**(`PMDCollab/SpriteCollab`, 고정 커밋 `167d284a0b3a747110fe955b5eadf06568d73974`)의 팬 제작물이며 CC BY-NC 4.0(비상업, 출처 표시) 조건입니다. 그림별 제작자는 그 저장소에서 확인합니다. 이 저장소에는 포켓몬 그림(PNG·GIF)을 넣지 않고, 모드가 실행될 때 내려받습니다. 이 방식은 그림 배포 위험을 줄일 뿐 없애지 못합니다. 예외로 `preview.png`는 실제 사이드바 화면 캡처라 포켓몬 그림이 들어 있습니다(2026-12-01 결정).
 - 배틀 장소 그림: **PokeRogue**(`pagefaultgames/pokerogue-assets`) 고정 커밋 `b7ce1013491141864da412fa733d5ac585b5d453`의 `images/arenas/`. 배경 저작자 Squip(유료 의뢰)·Someonealive-QN·redactedinlight(PokeRogue `CREDITS.md`의 "Backgrounds"), `rockycoast`(배경·발판)는 Vari(pokerogue-assets `images/REUSE.toml`). 라이선스 **CC BY-NC-SA 4.0**(비상업, 출처 표시, 동일 조건 변경 허락). 이 저장소에 넣지 않고 실행할 때 `~/.config/herdr-app/data/agent-office/arenas/`로 내려받으며, 파일은 고치지 않고 화면에서 잘라 보여 주기만 합니다. 회사 업무 사용이 비상업 조건에 맞는지는 아래 SpriteCollab과 같이 판단하지 않았습니다.
 - 타입 데이터(`mods/agent-office/types.js`, 도감 1~151번의 첫 번째 타입): PokeAPI(`PokeAPI/pokeapi`) `data/v2/csv/pokemon_types.csv`(slot 1)·`types.csv`, 커밋 `de6760be38b60a3024f1d9054330ff265f0dc619`(2026-11-30). 현재 PokeAPI 기준이라 삐삐·픽시는 페어리 타입입니다. 사실 데이터이며 게임 자산에 대한 권리를 보증하지 않습니다.
 - 글꼴: DotGothic16, SIL OFL 1.1. `Copyright 2020 The DotGothic16 Project Authors (https://github.com/fontworks-fonts/DotGothic16)` (`mods/agent-office/fonts/OFL.txt`). MIT 적용 대상이 아닙니다.
