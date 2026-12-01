@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, officeShown, cleanTitle, bubbleText, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, facingRow, isMoving, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, planCells, assignCells, labelFor, bubbleFits, reach, cellFloor, bubbleBox, TAG_H, BUBBLE_H, MARK, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows, downloadsToStart, holdSprite } from "../mods/agent-office/logic.js";
+import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, cleanTitle, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, facingRow, isMoving, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, cellFloor, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows, downloadsToStart, holdSprite } from "../mods/agent-office/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);
@@ -33,26 +33,11 @@ test("frame timer only when working and visible", () => {
   assert.equal(shouldRunFrames(["working"], false), false);
   assert.equal(shouldRunFrames(["working"], undefined), false);
 });
-test("office shown", () => {
-  const tree = (sidebar, office = {}) => ({ id: "root", children: [{ id: "sidebar", size: { px: 268 }, ...sidebar, children: [{ id: "office", ...office }] }] });
-  assert.equal(officeShown(tree({})), true);
-  assert.equal(officeShown(tree({ hidden: true })), false);
-  assert.equal(officeShown(tree({ size: { px: 76 } })), false);
-  assert.equal(officeShown(tree({}, { hidden: true })), false);
-  assert.equal(officeShown(null), true);
-});
-test("title cleaning and bubble text", () => {
+test("title cleaning", () => {
   assert.equal(cleanTitle("✳ 주간 회의록 정리·요약 초안 작성"), "주간 회의록 정리·요약 초안 작성");
   assert.equal(cleanTitle("⠋ - Thinking"), "Thinking");
   assert.equal(cleanTitle("[ ! ] fix login"), "fix login");
   assert.equal(cleanTitle("[web] login"), "[web] login");
-  const p = { name: "Codex", key: "codex" };
-  assert.equal(bubbleText({ title: "codex", address: "t9", program: p }), null);
-  assert.equal(bubbleText({ title: "✳ ~/work/app", address: "t9", program: p }), null);
-  assert.equal(bubbleText({ title: "me@host: ~", address: "t9", program: p }), null);
-  assert.equal(bubbleText({ title: "t9", address: "t9", program: p }), null);
-  assert.equal(bubbleText({ title: "✳ ", address: "t9", program: p }), null);
-  assert.equal(bubbleText({ title: "✳ Refactor auth", address: "t9", program: p }), "Refactor auth");
 });
 test("label order", () => {
   const a = { pane_name: null, space_name: "jptour", address: "t1" };
@@ -170,114 +155,12 @@ test("movement", () => {
   assert.equal(facing(50, 10, "right"), "left");
   assert.equal(facing(10, 10, "left"), "left");
 });
-const inside = (r, o) => r.x >= o.x && r.y >= o.y && r.x + r.w <= o.x + o.w && r.y + r.h <= o.y + o.h;
-const meets = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
-const sprite = { w: 32, h: 40 };
-test("cells: inside the floor, never overlapping, one per character", () => {
-  for (const [W, H] of [[160, 189], [268, 189], [420, 189], [268, 400]]) {
-    const area = { x: 4, y: 4, w: W - 8, h: H - 8 };
-    for (let n = 1; n <= 12; n++) {
-      const cells = planCells(n, area, sprite);
-      assert.ok(cells.length >= n, `${W}x${H} n=${n}`);
-      cells.forEach((c, i) => {
-        assert.ok(inside(c, area) && c.w > 0 && c.h > 0, `${W}x${H} n=${n} ${JSON.stringify(c)}`);
-        for (const d of cells.slice(i + 1)) assert.ok(!meets(c, d), `${W}x${H} n=${n}`);
-      });
-    }
-  }
-});
-test("cells: grids that hold bubble + tag come first, then tag, then sprite + mark alone", () => {
-  // 268×189 room: 4 agents 2×2; 5 go 3×2 (tags cut) rather than 2×3 (60px rows, no room for the 76px box)
-  const area = { x: 4, y: 4, w: 260, h: 181 };
-  assert.deepEqual(planCells(4, area, sprite)[3], { x: 134, y: 95, w: 130, h: 90 });
-  assert.deepEqual(planCells(5, area, sprite)[0], { x: 4, y: 4, w: 87, h: 91 });
-  // 150×150: 1×2 (150×75) is roomier but too short for the bubble; 2×1 (75×150) holds everything
-  assert.equal(planCells(2, { x: 0, y: 0, w: 150, h: 150 }, sprite)[1].x, 75);
-  // 282×120: 3×2 (94×60) is roomier but too short for the tag; 6×1 (47×120) holds a 40px tag and the bubble
-  assert.equal(planCells(6, { x: 0, y: 0, w: 282, h: 120 }, sprite)[5].y, 0);
-  // 180×70: 2×2 (90×35) is roomier but too short for the sprite; 4×1 (45×70) holds sprite + mark (tag too narrow)
-  assert.equal(planCells(4, { x: 0, y: 0, w: 180, h: 70 }, sprite)[3].y, 0);
-});
-// Wiring planCells → labelFor → bubbleFits → reach on the cells it really makes: everything shown fits its cell.
-// Left out on purpose: a cell narrower or shorter than sprite + mark alone, where the character stands in the middle
-// and overlaps; that only happens when no grid at all has cells that big (checked here too).
-test("cells: what each real cell shows fits inside it", () => {
-  for (const W of [160, 268, 420])
-    for (const sp of [{ w: 32, h: 40 }, { w: 40, h: 56 }, { w: 48, h: 56 }, { w: 44, h: 44 }]) {
-      const area = { x: 4, y: 4, w: W - 8, h: 181 };
-      const bare = reach(sp, 0, false);
-      for (let n = 1; n <= 14; n++) {
-        const msg = `${W} ${sp.w}x${sp.h} n=${n}`;
-        for (const cell of planCells(n, area, sp)) {
-          if (cell.w < bare.l + bare.r || cell.h < bare.u + bare.d) {
-            for (let cols = 1; cols <= n; cols++) {
-              const ok = Math.floor(area.w / cols) >= bare.l + bare.r && Math.floor(area.h / Math.ceil(n / cols)) >= bare.u + bare.d;
-              assert.ok(!ok, `${msg}: ${cols} columns would have held the sprite`);
-            }
-            continue;
-          }
-          const tag = labelFor(cell, sp);
-          const r = reach(sp, tag, bubbleFits(cell, sp.h, tag));
-          assert.ok(r.l + r.r <= cell.w && r.u + r.d <= cell.h, `${msg} ${JSON.stringify(cell)} tag=${tag}`);
-        }
-      }
-    }
-});
-test("cells: feet keep sprite, mark, tag and bubble in the cell", () => {
-  const cell = { x: 134, y: 95, w: 130, h: 90 };
-  const tagW = labelFor(cell, sprite);
-  const r = reach(sprite, tagW, bubbleFits(cell, 40, tagW));
-  assert.deepEqual(r, { l: 52, r: 52, u: 40 + BUBBLE_H + 2, d: TAG_H });
-  const f = cellFloor(cell, r);
-  for (const x of [f.x0, f.x1]) for (const y of [f.y0, f.y1]) assert.ok(inside({ x: x - r.l, y: y - r.u, w: r.l + r.r, h: r.u + r.d }, cell));
-  // a random walk target and every point on the way stay in the floor
-  const t = randomTarget({ x: f.x0, y: f.y0 }, f, () => 0.99);
-  assert.ok(t.x >= f.x0 && t.x <= f.x1 && t.y >= f.y0 && t.y <= f.y1);
-  // no tag (narrow cell): the mark sticks out right of the sprite, and that side is counted
-  const m = reach({ w: 28, h: 30 }, 0, false);
-  assert.deepEqual(m, { l: 14, r: 14 + MARK.w - MARK.overlap, u: 30 + MARK.h - MARK.overlap, d: 0 });
-  const narrow = { x: 0, y: 0, w: 39, h: 60 };
-  const nf = cellFloor(narrow, m);
-  assert.ok(nf.x0 - m.l >= 0 && nf.x1 + m.r <= 39 && nf.y0 - m.u >= 0);
-  // too small: a single point in the middle, never an inverted range
+test("cellFloor: feet range keeps the reach inside the cell; too small = the middle", () => {
+  const f = cellFloor({ x: 134, y: 95, w: 130, h: 90 }, { l: 52, r: 52, u: 60, d: 16 });
+  assert.deepEqual(f, { x0: 186, x1: 212, y0: 155, y1: 169 });
   const s = cellFloor({ x: 0, y: 0, w: 20, h: 30 }, { l: 20, r: 20, u: 40, d: 16 });
   assert.deepEqual([s.x0, s.y0], [s.x1, s.y1]);
   assert.equal(s.x0, 10);
-});
-test("cells: tag width and bubble room", () => {
-  assert.equal(labelFor({ w: 130, h: 90 }, sprite), 104);
-  assert.equal(labelFor({ w: 86, h: 90 }, sprite), 86);
-  // the mark sticks out 11px right of the sprite: a 65px cell leaves 2·65 − 48 − 22 = 60 for a tag beside a 48px sprite
-  assert.equal(labelFor({ w: 65, h: 90 }, { w: 48, h: 56 }), 60);
-  assert.equal(labelFor({ w: 50, h: 90 }, sprite), 46);
-  assert.equal(labelFor({ w: 45, h: 90 }, sprite), 0); // 36 < 40
-  assert.equal(labelFor({ w: 86, h: 64 }, sprite), 0); // 9 (mark) + 40 + 16 = 65
-  assert.equal(bubbleFits({ w: 86, h: 76 }, 40, 86), true); // 20 + 40 + 16
-  assert.equal(bubbleFits({ w: 86, h: 75 }, 40, 86), false);
-  assert.equal(bubbleFits({ w: 86, h: 60 }, 40, 0), true); // no tag shown: 20 + 40
-  assert.equal(bubbleFits({ w: 39, h: 200 }, 40, 0), false);
-});
-test("cells: assignment is stable", () => {
-  const a = assignCells(["t1", "t2", "t3"], {}, 4);
-  assert.deepEqual(a, { t1: 0, t2: 1, t3: 2 });
-  // t2 leaves, t4 arrives: t1 and t3 keep their cells, t4 takes the free one
-  assert.deepEqual(assignCells(["t1", "t3", "t4"], a, 4), { t1: 0, t3: 2, t4: 1 });
-  // fewer cells: only those whose cell is gone move
-  assert.deepEqual(assignCells(["t1", "t3"], { t1: 0, t3: 2 }, 2), { t1: 0, t3: 1 });
-  // a clash in the saved map never doubles up
-  assert.deepEqual(assignCells(["t1", "t2"], { t1: 0, t2: 0 }, 2), { t1: 0, t2: 1 });
-});
-test("bubble box stays in its cell", () => {
-  const cell = { x: 134, y: 95, w: 130, h: 90 };
-  assert.deepEqual(bubbleBox("ab", 200, cell), { x: 188, w: 25 });
-  const long = bubbleBox("주간 회의록 정리·요약 초안 작성과 검토 요청", 150, cell);
-  assert.deepEqual(long, { x: 136, w: 126 });
-  for (const x of [0, 140, 260, 999]) {
-    const b = bubbleBox("Refactor auth", x, cell);
-    assert.ok(b.x >= cell.x && b.x + b.w <= cell.x + cell.w, `x=${x}`);
-  }
-  const tiny = bubbleBox("Refactor auth", 20, { x: 0, y: 0, w: 40, h: 90 });
-  assert.deepEqual(tiny, { x: 2, w: 36 });
 });
 test("next failure check", () => {
   const now = 100_000;

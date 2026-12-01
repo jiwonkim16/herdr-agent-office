@@ -2,7 +2,6 @@
   "place": "none",
   "palette": [
     { "title": "Agent Party로", "command": "layout.switch", "args": { "name": "agent-party" }, "words": "layout party" },
-    { "title": "Agent Office로", "command": "layout.switch", "args": { "name": "agent-office" }, "words": "layout office" },
     { "title": "대사 창: 대화 내용 숨기기", "command": "agent-office.dialogue-hide", "words": "dialogue private hide" },
     { "title": "대사 창: 대화 내용 보이기", "command": "agent-office.dialogue-show", "words": "dialogue private show" }
   ]

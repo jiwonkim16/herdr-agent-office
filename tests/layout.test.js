@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 
-const layout = JSON.parse(readFileSync(new URL("../layouts/agent-office.json", import.meta.url), "utf8"));
+const layout = JSON.parse(readFileSync(new URL("../layouts/agent-party.json", import.meta.url), "utf8"));
 const themeUrl = new URL("../themes/agent-office.json", import.meta.url);
 const theme = existsSync(themeUrl) ? JSON.parse(readFileSync(themeUrl, "utf8")) : null;
 
