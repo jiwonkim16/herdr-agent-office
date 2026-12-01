@@ -105,6 +105,7 @@ test("error: API error text, refusal, interrupt", () => {
   assert.equal(dialogueInfo(agent, "failed", api).line1, "API Error: 529 overloaded");
   assert.equal(transcriptFacts(J({ type: "assistant", isApiErrorMessage: true, message: { content: [{ type: "text", text: "API Error: 500" }] } })).error, "API Error: 500");
   assert.equal(transcriptFacts(say("no", { stop_reason: "refusal" })).error, "응답이 거절됐어요");
+  assert.equal(transcriptFacts(say("cut", { stop_reason: "max_tokens" })).error, "응답이 길어 끊겼어요");
   assert.equal(transcriptFacts(ask([{ type: "text", text: "[Request interrupted by user]" }])).error, "작업이 중단됐어요");
   // An error followed by a normal answer is over.
   assert.equal(transcriptFacts(tail(say("API Error", {}, { isApiErrorMessage: true }), say("괜찮아요."))).error, null);

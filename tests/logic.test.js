@@ -100,6 +100,7 @@ const meta = [J({ type: "attachment" }), J({ type: "last-prompt" }), J({ type: "
 const ok = J({ type: "assistant", message: { role: "assistant", stop_reason: "end_turn", content: [{ type: "text", text: "done" }] } });
 const apiErr = J({ type: "assistant", isApiErrorMessage: true, error: "x", message: { role: "assistant", model: "<synthetic>", stop_reason: "stop_sequence", content: [] } });
 const refusal = J({ type: "assistant", message: { role: "assistant", stop_reason: "refusal", content: [] } });
+const maxTok = J({ type: "assistant", message: { role: "assistant", stop_reason: "max_tokens", content: [] } });
 const interrupted = J({ type: "user", message: { role: "user", content: [{ type: "text", text: "[Request interrupted by user]" }] } });
 const interruptedStr = J({ type: "user", message: { role: "user", content: "[Request interrupted by user for tool use]" } });
 const toolResult = J({ type: "user", message: { role: "user", content: [{ type: "tool_result", content: "[Request interrupted" }] } });
@@ -107,6 +108,7 @@ const side = J({ type: "assistant", isSidechain: true, isApiErrorMessage: true, 
 test("failure from transcript tail", () => {
   assert.equal(failedFromTail([ok, apiErr, ...meta].join("\n")), true);
   assert.equal(failedFromTail([ok, refusal, ...meta].join("\n")), true);
+  assert.equal(failedFromTail([ok, maxTok, ...meta].join("\n")), true);
   assert.equal(failedFromTail([ok, interrupted, ...meta].join("\n")), true);
   assert.equal(failedFromTail([ok, interruptedStr].join("\n")), true);
   assert.equal(failedFromTail([apiErr, ok, ...meta].join("\n")), false);

@@ -72,6 +72,7 @@ export function transcriptFacts(tailText) {
       sawLast = true;
       if (rec.isApiErrorMessage === true) facts.error = cut(firstLine(textsOf(c).join("\n")) || "API 오류", 80);
       else if (rec.message?.stop_reason === "refusal") facts.error = "응답이 거절됐어요";
+      else if (rec.message?.stop_reason === "max_tokens") facts.error = "응답이 길어 끊겼어요";
     }
     const u = rec.message?.usage;
     const n = (v) => (Number.isFinite(v) ? v : 0);

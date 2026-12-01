@@ -5,7 +5,7 @@ import { opaqueBox } from "./png.js";
 import { padDex, parseAnimData, resolveAnim, parseSipsSize, frameCount, facingRow } from "./logic.js";
 
 export const CACHE_REL = "data/agent-office";
-const BASE = "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/master/sprite";
+const BASE = "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/167d284a0b3a747110fe955b5eadf06568d73974/sprite";
 
 // exec resolves with a nonzero code on failure (it rejects only when the program can't start).
 async function runCmd(command, args, timeout) {

@@ -144,7 +144,7 @@ export function failedFromTail(text) {
   for (let i = lines.length - 1; i >= 0; i--) {
     const rec = parseLine(lines[i]);
     if (!rec || rec.isSidechain === true || (rec.type !== "user" && rec.type !== "assistant")) continue;
-    if (rec.type === "assistant") return rec.isApiErrorMessage === true || rec.message?.stop_reason === "refusal";
+    if (rec.type === "assistant") return rec.isApiErrorMessage === true || rec.message?.stop_reason === "refusal" || rec.message?.stop_reason === "max_tokens";
     const c = rec.message?.content;
     const texts = typeof c === "string" ? [c] : Array.isArray(c) ? c.filter((p) => p?.type === "text").map((p) => p.text) : [];
     return texts.some((t) => typeof t === "string" && t.startsWith("[Request interrupted"));

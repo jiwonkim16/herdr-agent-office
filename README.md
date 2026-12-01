@@ -24,7 +24,7 @@ Herdr.app 사이드바 아래에 작은 2D 사무실 방(`Office` 블록)을 띄
 
 | 상태 | 판단 기준 | 모습 |
 |---|---|---|
-| 실패 | Claude만. 마지막 턴이 API 오류·거절·중단(Esc)으로 끝남 | 정지 자세, 빨간 `✗`. 다음 작업이 시작되면 사라짐 |
+| 실패 | Claude만. 마지막 턴이 API 오류·거절·출력 한도 초과(`max_tokens`, 실제 기록으로 미확인)·중단(Esc)으로 끝남 | 정지 자세, 빨간 `✗`. 다음 작업이 시작되면 사라짐 |
 | 확인 필요 | Herdr 상태 `blocked`(사람 입력·승인 필요) | 정지 자세, 금색 `!` |
 | 작업 중 | Herdr 상태 `working` | 걷기 프레임을 넘기며 자기 칸 안을 돌아다님. 머리 위에 터미널 제목 말풍선 |
 | 완료 | Herdr 상태 `done`(응답을 마쳤고 사람이 아직 안 봄) | 정지 자세, `✓` |
@@ -114,7 +114,7 @@ herdr-app do layout.switch '{"name":"main"}'
 | 작업 중 | 지금 쓰는 도구와 대상(`명령 실행: pnpm dev:up`, `파일 수정: party.js`, `파일 읽기: README.md`, `검색: "moodOf"`, `하위 에이전트 실행`, `웹 조회`). 도구가 없으면 마지막 답의 첫 문장 |
 | 확인 필요 | 허락을 기다리는 도구와 내용(`명령 실행 허락을 기다려요: rm -rf dist`) |
 | 입력 대기·완료 | 마지막 답의 첫 문장 |
-| 실패 | 실패 이유(API 오류 문구, `응답이 거절됐어요`, `작업이 중단됐어요`) |
+| 실패 | 실패 이유(API 오류 문구, `응답이 거절됐어요`, `응답이 길어 끊겼어요`, `작업이 중단됐어요`) |
 | 휴면 | `zZ…` |
 
 - 2줄(흐린 작은 글자): `12분째 · 할 일 3/5 · 컨텍스트 76k · feature/fe-bigdata` — 있는 것만 잇습니다. 경과는 지금 상태가 이어진 분(대사 창이 그 상태를 처음 본 때부터, 1분 미만 생략), 할 일은 최근 할 일 목록의 완료/전체, 컨텍스트는 마지막 응답의 입력 토큰 합(k 단위, 퍼센트는 쓰지 않음), 브랜치는 화자 pane의 git 브랜치입니다.
@@ -163,7 +163,7 @@ herdr-app do layout.switch '{"name":"main"}'
 
 | 항목 | 내용 |
 |---|---|
-| 네트워크 | `raw.githubusercontent.com`에서 두 곳만 접속합니다. ① PMD SpriteCollab(`PMDCollab/SpriteCollab`)의 포켓몬 그림(`AnimData.xml`, `Walk/Idle/Sleep-Anim.png`), ② Agent Party 레이아웃에서 PokeRogue 그림 저장소(`pagefaultgames/pokerogue-assets`, 고정 커밋)의 배틀 장소 그림(`images/arenas/<장소>_bg.png`·`<장소>_b.png`, 장소당 2장). 둘 다 처음 필요할 때 내려받아 캐시합니다 |
+| 네트워크 | `raw.githubusercontent.com`에서 두 곳만 접속합니다. ① PMD SpriteCollab(`PMDCollab/SpriteCollab`)의 포켓몬 그림(`AnimData.xml`, `Walk/Idle/Sleep-Anim.png`, 고정 커밋 `167d284a0b3a747110fe955b5eadf06568d73974`), ② Agent Party 레이아웃에서 PokeRogue 그림 저장소(`pagefaultgames/pokerogue-assets`, 고정 커밋)의 배틀 장소 그림(`images/arenas/<장소>_bg.png`·`<장소>_b.png`, 장소당 2장). 둘 다 처음 필요할 때 내려받아 캐시합니다 |
 | 실행하는 프로그램 | `curl`(그림 다운로드), `sips`(그림 크기 측정, macOS 기본), `find`·`tail`(Claude 대화 기록 찾기·끝부분 읽기), `hc`(herdr-core, Claude 프로세스 번호 조회) |
 | 앱 폴더 밖 읽기 | `~/.claude/sessions/<pid>.json`(세션 ID), `~/.claude/projects/` 아래 `<세션ID>.jsonl`의 끝부분(최대 256KB). 실패 확인은 40줄에서 필요한 필드(오류 표시 여부, 중단 표시, 거절 사유)만 봅니다. 대사 창은 별도로 120줄을 읽어 화면에만 쓰고 외부로 보내지 않습니다(대사 창 정보 절 참조) |
 | 앱 폴더 안 쓰기 | `~/.config/herdr-app/data/agent-office/`(그림 캐시 `sprites/`·`arenas/`), Herdr 모드 저장소(`store.json`) |
@@ -187,7 +187,7 @@ herdr-app do layout.switch '{"name":"main"}'
 ## 출처와 라이선스
 
 - 코드: MIT ([LICENSE](LICENSE)). 아래 글꼴(`mods/agent-office/fonts/`)에는 적용되지 않습니다. 일부 함수는 `mathieucroset/herdr-pokemon-agents`(MIT)에서 옮겼고 해당 함수에 출처 주석이 있습니다.
-- 그림: **PMD SpriteCollab**(`PMDCollab/SpriteCollab`)의 팬 제작물이며 CC BY-NC 4.0(비상업, 출처 표시) 조건입니다. 그림별 제작자는 그 저장소에서 확인합니다. 이 저장소에는 포켓몬 그림(PNG·GIF)을 넣지 않고, 모드가 실행될 때 내려받습니다. 이 방식은 그림 배포 위험을 줄일 뿐 없애지 못합니다. `preview.png`를 넣는다면 포켓몬 없는 화면만 넣습니다.
+- 그림: **PMD SpriteCollab**(`PMDCollab/SpriteCollab`, 고정 커밋 `167d284a0b3a747110fe955b5eadf06568d73974`)의 팬 제작물이며 CC BY-NC 4.0(비상업, 출처 표시) 조건입니다. 그림별 제작자는 그 저장소에서 확인합니다. 이 저장소에는 포켓몬 그림(PNG·GIF)을 넣지 않고, 모드가 실행될 때 내려받습니다. 이 방식은 그림 배포 위험을 줄일 뿐 없애지 못합니다. `preview.png`를 넣는다면 포켓몬 없는 화면만 넣습니다.
 - 배틀 장소 그림: **PokeRogue**(`pagefaultgames/pokerogue-assets`) 고정 커밋 `b7ce1013491141864da412fa733d5ac585b5d453`의 `images/arenas/`. 배경 저작자 Squip(유료 의뢰)·Someonealive-QN·redactedinlight(PokeRogue `CREDITS.md`의 "Backgrounds"), `rockycoast`(배경·발판)는 Vari(pokerogue-assets `images/REUSE.toml`). 라이선스 **CC BY-NC-SA 4.0**(비상업, 출처 표시, 동일 조건 변경 허락). 이 저장소에 넣지 않고 실행할 때 `~/.config/herdr-app/data/agent-office/arenas/`로 내려받으며, 파일은 고치지 않고 화면에서 잘라 보여 주기만 합니다. 회사 업무 사용이 비상업 조건에 맞는지는 아래 SpriteCollab과 같이 판단하지 않았습니다.
 - 타입 데이터(`mods/agent-office/types.js`, 도감 1~151번의 첫 번째 타입): PokeAPI(`PokeAPI/pokeapi`) `data/v2/csv/pokemon_types.csv`(slot 1)·`types.csv`, 커밋 `de6760be38b60a3024f1d9054330ff265f0dc619`(2026-11-30). 현재 PokeAPI 기준이라 삐삐·픽시는 페어리 타입입니다. 사실 데이터이며 게임 자산에 대한 권리를 보증하지 않습니다.
 - 글꼴: DotGothic16, SIL OFL 1.1. `Copyright 2020 The DotGothic16 Project Authors (https://github.com/fontworks-fonts/DotGothic16)` (`mods/agent-office/fonts/OFL.txt`). MIT 적용 대상이 아닙니다.
