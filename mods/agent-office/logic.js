@@ -138,7 +138,7 @@ const parseLine = (line) => {
   }
 };
 
-// Last user/assistant main-thread record decides: API error, refusal, or user interrupt.
+// Last user/assistant main-thread record decides: API error, refusal, max_tokens, or user interrupt.
 export function failedFromTail(text) {
   const lines = text.split("\n");
   for (let i = lines.length - 1; i >= 0; i--) {

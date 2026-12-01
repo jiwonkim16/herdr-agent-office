@@ -90,7 +90,7 @@ Removal: also delete `layouts/agent-party.json` and the `agent-office.moods` key
 - **Mark position** is the sprite *frame's* corner. PMD frames have transparent margins, so on some Pokémon the mark floats a little away from the visible body.
 - **Not verified**:
   - Codex terminal title: Codex was not logged in, so its working state and title were never observed. Only the hide rules for empty, program-name and path-like titles are tested.
-  - Real Claude API error and refusal: the failure check was tested on test transcripts, and `✗` appeared on screen after a real Esc interrupt (within about 24 seconds). API error and refusal were not seen live.
+  - Real Claude API error and refusal: the failure check was tested on test transcripts, and `✗` appeared on screen after a real Esc interrupt (within about 24 seconds). API error, refusal and max_tokens were not seen live.
   - Sprite download failure and the 60000ms retry notification: read in code, never triggered (all sprites were cached).
   - Whether `render` runs while the window is hidden: not checked.
   - A sprite sheet shown for the first time can appear empty for a moment (seen once, not reproduced).
@@ -102,7 +102,7 @@ Removal: also delete `layouts/agent-party.json` and the `agent-office.moods` key
 ## Done when
 
 - `herdr-app check ~/.config/herdr-app/mods/agent-office` passes and `herdr-app status` shows `"errors": []`.
-- `node --test tests/` passes (mood priority, title cleaning, failure detection for API error, refusal, interrupt, normal, missing file, AnimData parsing, assignment, floor clamping, cells: grid ranking, reach inside the cell, tag and bubble hiding, bubble box inside the cell).
+- `node --test tests/` passes (mood priority, title cleaning, failure detection for API error, refusal, max_tokens, interrupt, normal, missing file, AnimData parsing, assignment, floor clamping, cells: grid ranking, reach inside the cell, tag and bubble hiding, bubble box inside the cell).
 - `herdr-app do layout.switch '{"name":"agent-office"}'` shows the Office block under Agents; `layout.switch main` returns to the original layout.
 - A working Claude agent walks (frame and position change between two screenshots) under a bubble equal to its terminal title; a blocked agent shows `!`; an agent idle for 30 minutes sleeps with `zZ` (before that it shows `…`); a Codex agent shows its icon and tag.
 - With no working agent, hidden window or hidden sidebar, the frame timer is off (`store.json` key `frameTimer` is `{"on":false,…}`; `init` writes it once so a new view does not keep the previous view's value).
