@@ -33,13 +33,13 @@ test("speakerOf: newest seq when none focused", () => {
 test("speakerOf: null when empty", () => assert.equal(speakerOf([]), null));
 
 test("dialogueLine: each mood", () => {
-  const a = { space_name: "jptour", title: "⠋ DB 확인" };
-  assert.equal(dialogueLine(a, "blocked"), "jptour: 확인이 필요해요! — DB 확인");
-  assert.equal(dialogueLine(a, "failed"), "jptour: 문제가 생겼어요 — DB 확인");
-  assert.equal(dialogueLine(a, "done"), "jptour: 다 했어요 — DB 확인");
-  assert.equal(dialogueLine(a, "sleep"), "jptour: zZ…");
-  assert.equal(dialogueLine(a, "waiting"), "jptour: 다음 지시를 기다려요 — DB 확인");
-  assert.equal(dialogueLine(a, "working"), "jptour: DB 확인");
+  const a = { space_name: "my-app", title: "⠋ DB 확인" };
+  assert.equal(dialogueLine(a, "blocked"), "my-app: 확인이 필요해요! — DB 확인");
+  assert.equal(dialogueLine(a, "failed"), "my-app: 문제가 생겼어요 — DB 확인");
+  assert.equal(dialogueLine(a, "done"), "my-app: 다 했어요 — DB 확인");
+  assert.equal(dialogueLine(a, "sleep"), "my-app: zZ…");
+  assert.equal(dialogueLine(a, "waiting"), "my-app: 다음 지시를 기다려요 — DB 확인");
+  assert.equal(dialogueLine(a, "working"), "my-app: DB 확인");
 });
 
 test("typePlan: bounded for long text", () => {
@@ -56,11 +56,11 @@ test("typePlan: Korean counts code points", () => {
 });
 
 test("dialogueLine: empty title and missing space name", () => {
-  const a = { space_name: "jptour", title: "  " };
-  assert.equal(dialogueLine(a, "working"), "jptour: 작업 중");
-  assert.equal(dialogueLine(a, "blocked"), "jptour: 확인이 필요해요!");
-  assert.equal(dialogueLine(a, "done"), "jptour: 다 했어요");
-  assert.equal(dialogueLine(a, "waiting"), "jptour: 다음 지시를 기다려요");
+  const a = { space_name: "my-app", title: "  " };
+  assert.equal(dialogueLine(a, "working"), "my-app: 작업 중");
+  assert.equal(dialogueLine(a, "blocked"), "my-app: 확인이 필요해요!");
+  assert.equal(dialogueLine(a, "done"), "my-app: 다 했어요");
+  assert.equal(dialogueLine(a, "waiting"), "my-app: 다음 지시를 기다려요");
   assert.equal(dialogueLine({ title: "DB" }, "working"), "DB");
 });
 test("speakerOf: agent without seq loses", () => {
@@ -90,9 +90,9 @@ test("clipLines: short text kept, long text cut with …", () => {
 });
 
 test("dialogueParts: speaker apart from the line", () => {
-  const a = { space_name: "jptour", title: "⠋ DB 확인" };
-  assert.deepEqual(dialogueParts(a, "blocked"), { speaker: "jptour", text: "확인이 필요해요! — DB 확인" });
-  assert.deepEqual(dialogueParts(a, "sleep"), { speaker: "jptour", text: "zZ…" });
+  const a = { space_name: "my-app", title: "⠋ DB 확인" };
+  assert.deepEqual(dialogueParts(a, "blocked"), { speaker: "my-app", text: "확인이 필요해요! — DB 확인" });
+  assert.deepEqual(dialogueParts(a, "sleep"), { speaker: "my-app", text: "zZ…" });
   assert.deepEqual(dialogueParts({ title: "DB" }, "working"), { speaker: "", text: "DB" });
 });
 test("spaceMarks: the most urgent mood per space, empty spaces absent", () => {

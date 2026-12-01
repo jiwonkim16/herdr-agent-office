@@ -97,7 +97,7 @@ export function clipLines(text, px, lines = 2, charPx = 12) {
   return out;
 }
 
-// First type → PokeRogue arena(s), as arenaTable in macketmon_tamagotchi BattleLook.swift (23 places).
+// First type → PokeRogue arena(s), as the arena table of the author's other personal project (23 places).
 export const ARENAS = {
   normal: ["plains", "meadow"], fire: ["volcano"], water: ["sea", "lake"], electric: ["power_plant"],
   grass: ["grass", "forest"], ice: ["ice_cave", "snowy_forest"], fighting: ["dojo"], poison: ["swamp"],

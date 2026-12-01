@@ -40,10 +40,10 @@ test("title cleaning", () => {
   assert.equal(cleanTitle("[web] login"), "[web] login");
 });
 test("label order", () => {
-  const a = { pane_name: null, space_name: "jptour", address: "t1" };
+  const a = { pane_name: null, space_name: "my-app", address: "t1" };
   assert.equal(labelOf({ ...a, pane_name: "api" }, { named: true, name: "fix" }), "api");
   assert.equal(labelOf(a, { named: true, name: "fix" }), "fix");
-  assert.equal(labelOf(a, { named: false, name: "2" }), "jptour");
+  assert.equal(labelOf(a, { named: false, name: "2" }), "my-app");
   assert.equal(labelOf({ ...a, space_name: "" }, undefined), "t1");
 });
 
