@@ -21,10 +21,10 @@ import {
   hpOf,
   waitedLabel,
   ACT_ANIM,
-  ACT_MS,
   ACT_FRAME_MS,
-  startsAct,
+  repeatsAct,
   actFrame,
+  actWait,
 } from "./logic.js";
 import { partyRows, isRail, arenaFor, arenaRoom, onPlatform, moodColor, markOf, PICKER_W, PICKER_H } from "./party-logic.js";
 import { Tracker } from "./tracker.js";
@@ -137,6 +137,8 @@ export default class Party {
     this.acts = {};
     this.extras = {};
     this.actTask = null;
+    this.actWake = null;
+    this.actWakeAt = null;
     this.orderKey = null;
     this.moodsKey = JSON.stringify(shared(MOODS_KEY) ?? {});
     if (!checking()) cx.timer.every(DATA_MS, (cx) => this.dataTick(cx));
@@ -204,22 +206,36 @@ export default class Party {
     return s && s !== "loading" ? s : null;
   }
 
-  // A 100 ms timer only while an act plays (shown, not the rail); never notifies, so render may call it.
+  // While an act plays: a 100 ms timer. Between plays: one wake-up at the next start. Off when hidden or in the rail.
+  // Never notifies, so render may call it.
   syncActTimer(cx) {
     const now = Date.now();
-    for (const [k, act] of Object.entries(this.acts)) if (now - act.start >= ACT_MS) delete this.acts[k];
-    const on = shown() && !this.rail() && Object.keys(this.acts).length > 0;
-    if (on === Boolean(this.actTask)) return;
-    if (on)
+    const waits = shown() && !this.rail() ? Object.values(this.acts).map((act) => actWait(act.start, now)) : [];
+    const playing = waits.includes(0);
+    if (playing && !this.actTask)
       this.actTask = cx.timer.every(ACT_FRAME_MS, (cx) => {
         cx.notify();
         this.syncActTimer(cx);
       });
-    else {
+    else if (!playing && this.actTask) {
       this.actTask.cancel();
       this.actTask = null;
     }
+    const wakeAt = !playing && waits.length ? now + Math.min(...waits) : null;
+    if (wakeAt !== null && this.actWakeAt !== null && Math.abs(wakeAt - this.actWakeAt) < 50) return;
+    this.actWake?.cancel();
+    this.actWakeAt = wakeAt;
+    this.actWake =
+      wakeAt === null
+        ? null
+        : cx.timer.after(wakeAt - now, (cx) => {
+            this.actWake = null;
+            this.actWakeAt = null;
+            cx.notify();
+            this.syncActTimer(cx);
+          });
   }
+
 
   // Only characters drawn walking need frames; never notifies, so render may call it.
   syncFrameTimer(cx) {
@@ -287,9 +303,12 @@ export default class Party {
     }
 
     const moods = {};
+    const mainSlots = new Set(rows.filter((r) => r.depth !== 1 && r.pokemon).map((r) => r.address));
     for (const a of list) {
       const mood = this.tracker.moodNow(a, now);
-      if (isOfficeAgent(a) && startsAct(this.tracker.moods[a.address], mood)) this.acts[a.address] = { mood, start: now };
+      // Acts only for drawn party main slots; a new mood that awaits a person starts over, any other mood stops it.
+      if (!mainSlots.has(a.address) || !repeatsAct(mood)) delete this.acts[a.address];
+      else if (this.acts[a.address]?.mood !== mood) this.acts[a.address] = { mood, start: now };
       moods[a.address] = this.tracker.moods[a.address] = mood;
     }
     const moodsKey = JSON.stringify(moods);

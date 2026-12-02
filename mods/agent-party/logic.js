@@ -38,14 +38,25 @@ export function hpOf(mood, elapsed) {
 }
 export const waitedLabel = (mood, elapsed) => (HP_STEP_MS[mood] && elapsed >= 60000 ? `${Math.floor(elapsed / 60000)}분째` : null);
 
-// One-shot act when an agent turns done / failed / blocked (SpriteCollab names; Pose is missing for most, Charge is not).
+// Act while an agent waits for a person (done / failed / blocked): ACT_MS of frames every ACT_REPEAT_MS until the mood changes
+// (SpriteCollab names; Pose is missing for most, Charge is not).
 export const ACT_ANIM = { done: "Hop", failed: "Hurt", blocked: "Charge" };
 export const ACT_MS = 1200;
 export const ACT_FRAME_MS = 100;
-export const startsAct = (prev, mood) => prev != null && prev !== mood && Object.hasOwn(ACT_ANIM, mood);
-// Column of a playing act, or null once it is over.
-export const actFrame = (start, frames, now) =>
-  now < start || now - start >= ACT_MS ? null : Math.floor((now - start) / ACT_FRAME_MS) % frames;
+export const ACT_REPEAT_MS = 3000;
+export const repeatsAct = (mood) => mood != null && Object.hasOwn(ACT_ANIM, mood);
+// Column of a playing act, or null between plays (and before start).
+export const actFrame = (start, frames, now) => {
+  if (now < start) return null;
+  const phase = (now - start) % ACT_REPEAT_MS;
+  return phase < ACT_MS ? Math.floor(phase / ACT_FRAME_MS) % frames : null;
+};
+// 0 while an act plays, else the ms until its next play.
+export const actWait = (start, now) => {
+  if (now < start) return start - now;
+  const phase = (now - start) % ACT_REPEAT_MS;
+  return phase < ACT_MS ? 0 : ACT_REPEAT_MS - phase;
+};
 
 export const shouldRunFrames = (moods, visible) => visible === true && moods.includes("working");
 
