@@ -18,6 +18,8 @@ import {
   cropOffset,
   faceLayout,
   scaleFor,
+  hpOf,
+  waitedLabel,
 } from "./logic.js";
 import { partyRows, isRail, arenaFor, arenaRoom, onPlatform, moodColor, markOf, PICKER_W, PICKER_H } from "./party-logic.js";
 import { Tracker } from "./tracker.js";
@@ -210,9 +212,19 @@ export default class Party {
     for (const k of this.tracker.track(list, now)) this.forget(k);
     const moodChanged = list.some((a) => this.tracker.moods[a.address] !== undefined && this.tracker.moods[a.address] !== this.tracker.moodNow(a, now));
     const retry = this.tracker.retryDue(now);
+    // The HP bar and "N분째" change with time alone, so redraw when either does.
+    const hpKey = list
+      .map((a) => {
+        const mood = this.tracker.moodNow(a, now);
+        const e = this.tracker.elapsed(a.address, now);
+        return `${hpOf(mood, e)}${waitedLabel(mood, e) ?? ""}`;
+      })
+      .join();
+    const hpChanged = hpKey !== this.hpKey;
+    this.hpKey = hpKey;
     this.syncFrameTimer(cx);
     this.tracker.startFailCheck(list, now, cx);
-    if (moodChanged || retry) cx.notify();
+    if (moodChanged || retry || hpChanged) cx.notify();
   }
 
   render(cx) {
@@ -372,16 +384,18 @@ export default class Party {
       room.child(
         h_flex().absolute().top(1).right(1).px(2).h(12).items_center().rounded(2).bg(t.chip).text_size(9.5).font_bold().text_color(mark[1]).child(mark[0]),
       );
+    const elapsed = this.tracker.elapsed(a.address, now);
+    const hp = hpOf(mood, elapsed);
     const bar = h_flex()
       .gap(2)
       .flex_none()
-      .children(Array.from({ length: 6 }, (_, i) => div().w(7).h(5).rounded(1).bg(mood === "sleep" && i > 1 ? t.chrome : color)));
+      .children(Array.from({ length: 6 }, (_, i) => div().w(7).h(5).rounded(1).bg(i < hp ? color : t.chrome)));
     const info = v_flex()
       .flex_1()
       .min_w(0)
       .gap(1)
       .child(h_flex().min_w(0).gap(3).items_center().children([nameIcon(t, a), div().min_w(0).truncate().text_size(12).text_color(t.foreground).child(label)].filter(Boolean)))
-      .child(div().truncate().text_size(10.5).text_color(t.dim).child([a.space_name !== label && a.space_name, machine].filter(Boolean).join(" · ")))
+      .child(div().truncate().text_size(10.5).text_color(t.dim).child([a.space_name !== label && a.space_name, machine, waitedLabel(mood, elapsed)].filter(Boolean).join(" · ")))
       .child(h_flex().gap(6).items_center().child(div().text_size(10.5).text_color(color).child(WORD[mood] ?? mood)).child(bar));
     return this.box(t, a, SLOT_H, [room, info], pickable);
   }

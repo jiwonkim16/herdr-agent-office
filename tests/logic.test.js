@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, cleanTitle, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, facingRow, isMoving, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, cellFloor, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows, downloadsToStart, holdSprite } from "../mods/agent-party/logic.js";
+import { hpOf, waitedLabel, isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, cleanTitle, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, facingRow, isMoving, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, cellFloor, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows, downloadsToStart, holdSprite } from "../mods/agent-party/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);
@@ -256,4 +256,30 @@ test("facing row: front unless actually moving", () => {
   assert.equal(isMoving("working", ch, 1500), false);
   assert.equal(isMoving("working", { ...ch, walking: false }, 1100), false);
   assert.equal(isMoving("waiting", ch, 1100), false);
+});
+
+test("hpOf: full while working, drains while a person is awaited, empty when failed or asleep", () => {
+  const m = 60000;
+  assert.equal(hpOf("working", 99 * m), 6);
+  assert.equal(hpOf("blocked", 0), 6);
+  assert.equal(hpOf("blocked", 2 * m - 1), 6);
+  assert.equal(hpOf("blocked", 2 * m), 5);
+  assert.equal(hpOf("blocked", 12 * m), 0);
+  assert.equal(hpOf("blocked", 60 * m), 0);
+  assert.equal(hpOf("done", 5 * m), 5);
+  assert.equal(hpOf("done", 30 * m), 0);
+  assert.equal(hpOf("waiting", 5 * m), 5);
+  assert.equal(hpOf("waiting", 29 * m), 1);
+  assert.equal(hpOf("failed", 0), 0);
+  assert.equal(hpOf("sleep", 0), 0);
+});
+
+test("waitedLabel: minutes only for draining moods, from one minute on", () => {
+  assert.equal(waitedLabel("blocked", 59999), null);
+  assert.equal(waitedLabel("blocked", 6 * 60000 + 5), "6분째");
+  assert.equal(waitedLabel("done", 60000), "1분째");
+  assert.equal(waitedLabel("waiting", 25 * 60000), "25분째");
+  assert.equal(waitedLabel("working", 10 * 60000), null);
+  assert.equal(waitedLabel("failed", 10 * 60000), null);
+  assert.equal(waitedLabel("sleep", 40 * 60000), null);
 });

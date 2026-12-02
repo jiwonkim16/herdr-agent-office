@@ -40,7 +40,7 @@ export class Tracker {
     if (left.length) this.paths.clear();
     for (const a of list) {
       const prev = this.idle[a.address];
-      this.idle[a.address] = { status: a.status, since: nextIdleSince(prev?.status, a.status, prev?.since, now) };
+      this.idle[a.address] = { status: a.status, since: nextIdleSince(prev?.status, a.status, prev?.since, now), at: prev?.status === a.status ? prev.at : now };
       if (a.status !== "working") continue;
       this.failed.delete(a.address);
       // Working agents are never checked, so note the status here: going idle again then counts as a change.
@@ -52,6 +52,11 @@ export class Tracker {
 
   moodNow(a, now) {
     return moodOf({ status: a.status, failed: this.failed.has(a.address), idleSince: this.idle[a.address]?.since, now });
+  }
+
+  // Time in the current status (first seen counts from then), for the HP bar.
+  elapsed(address, now) {
+    return now - (this.idle[address]?.at ?? now);
   }
 
   // Sprite ids per address, from the shared picks (new picks are saved there).

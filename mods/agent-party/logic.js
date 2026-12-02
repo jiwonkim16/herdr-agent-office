@@ -29,7 +29,16 @@ export function moodOf({ status, failed, idleSince, now }) {
   return idleSince != null && now - idleSince >= SLEEP_AFTER_MS ? "sleep" : "waiting";
 }
 
-export const shouldRunFrames = (moods, visible) => visible === true && moods.includes("working");
+// HP bar (6 cells): full while working; while it waits for a person it loses one cell per step of time in that status.
+const HP_STEP_MS = { blocked: 120000, done: 300000, waiting: SLEEP_AFTER_MS / 6 };
+export function hpOf(mood, elapsed) {
+  if (mood === "working") return 6;
+  const step = HP_STEP_MS[mood];
+  return step ? Math.max(0, 6 - Math.floor(elapsed / step)) : 0;
+}
+export const waitedLabel = (mood, elapsed) => (HP_STEP_MS[mood] && elapsed >= 60000 ? `${Math.floor(elapsed / 60000)}분째` : null);
+
+export const shouldRunFrames =(moods, visible) => visible === true && moods.includes("working");
 
 // Status glyph / spinner / separator before a title, plus Codex's "[ ! ] " / "[ . ] " mark.
 // Stops at an opening bracket, quote or emoji. `keep` lists extra characters not to strip.
