@@ -38,7 +38,16 @@ export function hpOf(mood, elapsed) {
 }
 export const waitedLabel = (mood, elapsed) => (HP_STEP_MS[mood] && elapsed >= 60000 ? `${Math.floor(elapsed / 60000)}분째` : null);
 
-export const shouldRunFrames =(moods, visible) => visible === true && moods.includes("working");
+// One-shot act when an agent turns done / failed / blocked (SpriteCollab names; Pose is missing for most, Charge is not).
+export const ACT_ANIM = { done: "Hop", failed: "Hurt", blocked: "Charge" };
+export const ACT_MS = 1200;
+export const ACT_FRAME_MS = 100;
+export const startsAct = (prev, mood) => prev != null && prev !== mood && Object.hasOwn(ACT_ANIM, mood);
+// Column of a playing act, or null once it is over.
+export const actFrame = (start, frames, now) =>
+  now < start || now - start >= ACT_MS ? null : Math.floor((now - start) / ACT_FRAME_MS) % frames;
+
+export const shouldRunFrames = (moods, visible) => visible === true && moods.includes("working");
 
 // Status glyph / spinner / separator before a title, plus Codex's "[ ! ] " / "[ . ] " mark.
 // Stops at an opening bracket, quote or emoji. `keep` lists extra characters not to strip.

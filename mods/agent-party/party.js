@@ -20,11 +20,16 @@ import {
   scaleFor,
   hpOf,
   waitedLabel,
+  ACT_ANIM,
+  ACT_MS,
+  ACT_FRAME_MS,
+  startsAct,
+  actFrame,
 } from "./logic.js";
 import { partyRows, isRail, arenaFor, arenaRoom, onPlatform, moodColor, markOf, PICKER_W, PICKER_H } from "./party-logic.js";
 import { Tracker } from "./tracker.js";
 import { slotRoomRects } from "./room.js";
-import { loadArena } from "./sprites.js";
+import { loadArena, loadExtras } from "./sprites.js";
 
 const HEADER_H = 30;
 const SLOT_H = 88;
@@ -129,6 +134,9 @@ export default class Party {
     this.tick = 0;
     this.subWorking = false;
     this.frameTask = null;
+    this.acts = {};
+    this.extras = {};
+    this.actTask = null;
     this.orderKey = null;
     this.moodsKey = JSON.stringify(shared(MOODS_KEY) ?? {});
     if (!checking()) cx.timer.every(DATA_MS, (cx) => this.dataTick(cx));
@@ -144,6 +152,7 @@ export default class Party {
 
   forget(address) {
     delete this.chars[address];
+    delete this.acts[address];
     delete this.arenaNames[address];
   }
 
@@ -176,6 +185,40 @@ export default class Party {
 
   rail() {
     return this.size ? isRail(this.size.width) : false;
+  }
+
+  // Act sheets for a Pokémon, or null while loading or after a failure (then no act; not retried, it is decoration).
+  extrasOf(id, cx) {
+    const s = this.extras[id];
+    if (s === undefined && !checking()) {
+      this.extras[id] = "loading";
+      cx.spawn(async () => {
+        try {
+          this.extras[id] = await loadExtras(id);
+        } catch (e) {
+          console.log(`agent-party: acts for ${id} failed: ${String(e?.message ?? e)}`);
+          this.extras[id] = null;
+        }
+      });
+    }
+    return s && s !== "loading" ? s : null;
+  }
+
+  // A 100 ms timer only while an act plays (shown, not the rail); never notifies, so render may call it.
+  syncActTimer(cx) {
+    const now = Date.now();
+    for (const [k, act] of Object.entries(this.acts)) if (now - act.start >= ACT_MS) delete this.acts[k];
+    const on = shown() && !this.rail() && Object.keys(this.acts).length > 0;
+    if (on === Boolean(this.actTask)) return;
+    if (on)
+      this.actTask = cx.timer.every(ACT_FRAME_MS, (cx) => {
+        cx.notify();
+        this.syncActTimer(cx);
+      });
+    else {
+      this.actTask.cancel();
+      this.actTask = null;
+    }
   }
 
   // Only characters drawn walking need frames; never notifies, so render may call it.
@@ -244,7 +287,11 @@ export default class Party {
     }
 
     const moods = {};
-    for (const a of list) moods[a.address] = this.tracker.moods[a.address] = this.tracker.moodNow(a, now);
+    for (const a of list) {
+      const mood = this.tracker.moodNow(a, now);
+      if (isOfficeAgent(a) && startsAct(this.tracker.moods[a.address], mood)) this.acts[a.address] = { mood, start: now };
+      moods[a.address] = this.tracker.moods[a.address] = mood;
+    }
     const moodsKey = JSON.stringify(moods);
     if (!checking() && moodsKey !== this.moodsKey) {
       this.moodsKey = moodsKey;
@@ -272,7 +319,7 @@ export default class Party {
       }
       if (meta) walkers.add(a.address);
       const arena = r.pokemon ? this.arenaOf(this.arenaName(a, ids[a.address]), now, cx) : null;
-      return this.slot(t, a, mood, meta, arena, tabs.get(a.tab), now, r.pokemon);
+      return this.slot(t, a, mood, meta, arena, tabs.get(a.tab), now, r.pokemon, cx);
     });
     for (const k of Object.keys(this.chars)) if (!walkers.has(k)) delete this.chars[k];
 
@@ -312,6 +359,7 @@ export default class Party {
         ),
       );
     this.syncFrameTimer(cx);
+    this.syncActTimer(cx);
     return root;
   }
 
@@ -350,7 +398,7 @@ export default class Party {
       );
   }
 
-  slot(t, a, mood, meta, arena, tab, now, pickable) {
+  slot(t, a, mood, meta, arena, tab, now, pickable, cx) {
     const color = moodColor(t, mood);
     const mark = markOf(t, mood);
     const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
@@ -378,7 +426,7 @@ export default class Party {
         )
         .when(mood === "sleep", (el) => el.child(div().absolute().left(0).top(0).w(ROOM.w).h(ROOM.h).bg(SLEEP_DIM)));
     } else room.children(ROOM_BG.map((b) => div().absolute().left(b.x).top(b.y).w(b.w).h(b.h).bg(b.c)));
-    if (meta) room.child(this.walker(a, mood, meta, arena, now));
+    if (meta) room.child(this.walker(a, mood, meta, arena, now, cx));
     else room.flex().items_center().justify_center().child(programIcon(t, a, 26));
     if (mark)
       room.child(
@@ -443,7 +491,7 @@ export default class Party {
 
   // The walking character inside its slot's room (Office's walk, one cell = the room).
   // On an arena the feet stay on the platform as far as the room allows.
-  walker(a, mood, meta, arena, now) {
+  walker(a, mood, meta, arena, now, cx) {
     const { scale, w: bw, h: bh, dx, below } = fit(meta);
     const floor = arena
       ? onPlatform(cellFloor(ROOM, { l: bw / 2, r: bw / 2, u: bh, d: 0 }), ARENA.band)
@@ -456,9 +504,13 @@ export default class Party {
       Object.assign(ch, { from: p, to: p, start: now, dur: STOP_MS, walking: false });
     }
     ch.to = clampToFloor(ch.to, floor);
-    const sheet = mood === "sleep" ? meta.sleep : mood === "working" ? meta.walk : meta.idle;
+    // A one-shot act (hop, hurt, charge) replaces the still frame while it plays; asking for the sheets here also prefetches them.
+    const act = this.acts[a.address];
+    const extra = this.extrasOf(meta.id, cx)?.[ACT_ANIM[mood]];
+    const actCol = act?.mood === mood && extra ? actFrame(act.start, extra.frames, now) : null;
+    const sheet = actCol != null ? extra : mood === "sleep" ? meta.sleep : mood === "working" ? meta.walk : meta.idle;
     const [w, h] = [sheet.fw * scale, sheet.fh * scale];
-    const col = mood === "working" ? this.tick % sheet.frames : 0;
+    const col = actCol ?? (mood === "working" ? this.tick % sheet.frames : 0);
     const off = cropOffset(sheet.fw, sheet.fh, col, facingRow(sheet.rows, mood, isMoving(mood, ch, now), ch.dir), scale);
     return div()
       .id(`walk-${a.address}`)

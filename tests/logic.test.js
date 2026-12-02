@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hpOf, waitedLabel, isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, cleanTitle, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, facingRow, isMoving, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, cellFloor, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows, downloadsToStart, holdSprite } from "../mods/agent-party/logic.js";
+import { ACT_ANIM, ACT_MS, startsAct, actFrame, hpOf, waitedLabel, isOfficeAgent, nextIdleSince, moodOf, shouldRunFrames, cleanTitle, labelOf, padDex, parseAnimData, resolveAnim, parseSipsSize, scaleFor, sheetRow, facingRow, isMoving, frameCount, cropOffset, faceLayout, failedFromTail, hashString, assignPokemon, prunePicks, clampToFloor, randomTarget, walkDuration, positionAt, facing, cellFloor, nextFailCheck, keepFailure, pickPokemon, rerollPokemon, visibleRows, downloadsToStart, holdSprite } from "../mods/agent-party/logic.js";
 
 test("only claude-code and codex", () => {
   assert.equal(isOfficeAgent({ app: "claude-code" }), true);
@@ -282,4 +282,28 @@ test("waitedLabel: minutes only for draining moods, from one minute on", () => {
   assert.equal(waitedLabel("working", 10 * 60000), null);
   assert.equal(waitedLabel("failed", 10 * 60000), null);
   assert.equal(waitedLabel("sleep", 40 * 60000), null);
+});
+
+test("acts: done hops, failed is hurt, blocked charges; only on a change from a known mood", () => {
+  assert.deepEqual(ACT_ANIM, { done: "Hop", failed: "Hurt", blocked: "Charge" });
+  assert.equal(startsAct("working", "done"), true);
+  assert.equal(startsAct("waiting", "failed"), true);
+  assert.equal(startsAct("working", "blocked"), true);
+  assert.equal(startsAct(undefined, "done"), false);
+  assert.equal(startsAct("done", "done"), false);
+  assert.equal(startsAct("done", "waiting"), false);
+  assert.equal(startsAct("waiting", "working"), false);
+  assert.equal(startsAct("waiting", "toString"), false);
+});
+
+test("actFrame: steps through the frames every 100 ms, loops, null once ACT_MS is over", () => {
+  assert.equal(ACT_MS, 1200);
+  assert.equal(actFrame(1000, 4, 1000), 0);
+  assert.equal(actFrame(1000, 4, 1099), 0);
+  assert.equal(actFrame(1000, 4, 1100), 1);
+  assert.equal(actFrame(1000, 4, 1450), 0);
+  assert.equal(actFrame(1000, 4, 2199), 3);
+  assert.equal(actFrame(1000, 4, 2200), null);
+  assert.equal(actFrame(1000, 4, 999), null);
+  assert.equal(actFrame(1000, 1, 1500), 0);
 });

@@ -2,7 +2,7 @@
 import * as fs from "fs/promises";
 import { exec, appHome, readTextFile, checking } from "herdr";
 import { opaqueBox } from "./png.js";
-import { padDex, parseAnimData, resolveAnim, parseSipsSize, frameCount, facingRow } from "./logic.js";
+import { padDex, parseAnimData, resolveAnim, parseSipsSize, frameCount, facingRow, ACT_ANIM } from "./logic.js";
 
 export const CACHE_REL = "data/agent-party";
 const BASE = "https://raw.githubusercontent.com/PMDCollab/SpriteCollab/167d284a0b3a747110fe955b5eadf06568d73974/sprite";
@@ -103,6 +103,33 @@ async function fetchSprite(id) {
   // Written last: its presence marks a complete download, so a broken one is retried next time.
   await fs.writeFile(metaFile, JSON.stringify(meta));
   return meta;
+}
+
+// Sheets for the one-shot acts, by SpriteCollab name (null when the Pokémon has none). Party slots only, so the picker's
+// 151 faces never fetch them. Needs the sprite (meta.json, so AnimData.xml) cached first; extras.json is written last.
+const extrasInflight = new Map();
+export function loadExtras(id) {
+  if (!extrasInflight.has(id)) extrasInflight.set(id, fetchExtras(id).finally(() => extrasInflight.delete(id)));
+  return extrasInflight.get(id);
+}
+
+async function fetchExtras(id) {
+  const dex = padDex(id);
+  const dir = `${appHome()}/${CACHE_REL}/sprites/${dex}`;
+  const file = `${dir}/extras.json`;
+  try {
+    const cached = JSON.parse((await readTextFile(file)) ?? "null");
+    if (cached?.version === 1) return cached;
+  } catch {}
+  if (checking()) throw new Error("no downloads during herdr-app check");
+  const anims = parseAnimData(await readTextFile(`${dir}/AnimData.xml`));
+  const out = { version: 1 };
+  for (const name of new Set(Object.values(ACT_ANIM))) {
+    const anim = resolveAnim(anims, name);
+    out[name] = anim ? await fetchSheet(anim, dex, dir) : null;
+  }
+  await fs.writeFile(file, JSON.stringify(out));
+  return out;
 }
 
 // PokeRogue arena art (CC BY-NC-SA 4.0, not in the repository): background and platform, unchanged, pinned commit.
