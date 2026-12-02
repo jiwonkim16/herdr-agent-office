@@ -43,7 +43,7 @@ export const waitedLabel = (mood, elapsed) => (HP_STEP_MS[mood] && elapsed >= 60
 export const ACT_ANIM = { done: "Hop", failed: "Hurt", blocked: "Charge" };
 export const ACT_MS = 1200;
 export const ACT_FRAME_MS = 100;
-export const ACT_REPEAT_MS = 3000;
+export const ACT_REPEAT_MS = 4000;
 export const repeatsAct = (mood) => mood != null && Object.hasOwn(ACT_ANIM, mood);
 // Column of a playing act, or null between plays (and before start).
 export const actFrame = (start, frames, now) => {

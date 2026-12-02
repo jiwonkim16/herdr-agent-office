@@ -292,16 +292,16 @@ test("acts: done hops, failed is hurt, blocked charges, repeating while a person
 
 test("actFrame: 100 ms frames for ACT_MS, then still until the next play every ACT_REPEAT_MS", () => {
   assert.equal(ACT_MS, 1200);
-  assert.equal(ACT_REPEAT_MS, 3000);
+  assert.equal(ACT_REPEAT_MS, 4000);
   assert.equal(actFrame(1000, 4, 1000), 0);
   assert.equal(actFrame(1000, 4, 1099), 0);
   assert.equal(actFrame(1000, 4, 1100), 1);
   assert.equal(actFrame(1000, 4, 1450), 0);
   assert.equal(actFrame(1000, 4, 2199), 3);
   assert.equal(actFrame(1000, 4, 2200), null);
-  assert.equal(actFrame(1000, 4, 3999), null);
-  assert.equal(actFrame(1000, 4, 4000), 0);
-  assert.equal(actFrame(1000, 4, 4100), 1);
+  assert.equal(actFrame(1000, 4, 4999), null);
+  assert.equal(actFrame(1000, 4, 5000), 0);
+  assert.equal(actFrame(1000, 4, 5100), 1);
   assert.equal(actFrame(1000, 4, 999), null);
   assert.equal(actFrame(1000, 1, 1500), 0);
 });
@@ -309,8 +309,8 @@ test("actFrame: 100 ms frames for ACT_MS, then still until the next play every A
 test("actWait: 0 while playing, else the time to the next play", () => {
   assert.equal(actWait(1000, 1000), 0);
   assert.equal(actWait(1000, 2199), 0);
-  assert.equal(actWait(1000, 2200), 1800);
-  assert.equal(actWait(1000, 3999), 1);
-  assert.equal(actWait(1000, 4000), 0);
+  assert.equal(actWait(1000, 2200), 2800);
+  assert.equal(actWait(1000, 4999), 1);
+  assert.equal(actWait(1000, 5000), 0);
   assert.equal(actWait(1000, 500), 500);
 });
