@@ -516,7 +516,8 @@ export default class Party {
       .id(`walk-${a.address}`)
       .absolute()
       .left(Math.round(ch.to.x + dx - w / 2))
-      .top(Math.round(ch.to.y + below - h))
+      // Sheets share the idle frame's bottom; an act sheet (often taller, e.g. Hop 80px for a 40px idle) shares its centre, as SpriteCollab draws them.
+      .top(Math.round(actCol != null ? ch.to.y + below - ((meta.idle.fh + sheet.fh) * scale) / 2 : ch.to.y + below - h))
       .transition("left", { duration: ch.dur, easing: "linear" })
       .transition("top", { duration: ch.dur, easing: "linear" })
       .w(w)
